@@ -79,7 +79,9 @@ if ($saveOrder) {
                     <?php foreach ($this->items as $i => $item) :
                         $canCheckin = $canAdmin || (int) $item->checked_out === $userId || !$item->checked_out;
                         $canChange  = $canEdit && $canCheckin;
-                        $name       = $this->escape($item->name);
+                        // placeholder so profiles without a title can still be opened
+                        $title      = trim((string) $item->name) !== '' ? $item->name : Text::_('WF_PROFILES_NO_TITLE');
+                        $name       = $this->escape($title);
 
                         // ordering is only active when sorted by ordering
                         $handleClass = $canChange && $saveOrder ? '' : ' inactive';
@@ -87,7 +89,7 @@ if ($saveOrder) {
                         ?>
                         <tr class="row<?php echo $i % 2; ?>" data-draggable-group="0">
                             <td class="text-center">
-                                <?php echo HTMLHelper::_('grid.id', $i, $item->id, false, 'cid', 'cb', $item->name); ?>
+                                <?php echo HTMLHelper::_('grid.id', $i, $item->id, false, 'cid', 'cb', $title); ?>
                             </td>
                             <td class="text-center d-none d-md-table-cell">
                                 <span class="sortable-handler<?php echo $handleClass; ?>"<?php echo $handleTitle; ?>>
