@@ -271,19 +271,21 @@
                 // update element
                 $(this.element).val(color);
 
-                $('#colorpicker_color').on('change', function () {
-                    var v = this.value;
+                $('#colorpicker_color').on('input change', function () {
+                    var v = this.value.replace(/^#/, '');
 
-                    if (v.substr(0, 1) === "#") {
-                        v = v.substring(1);
+                    // only apply complete hex values
+                    if (/^([0-9a-f]{3}){1,2}$/i.test(v)) {
+                        if (self._wheel) {
+                            self._wheel.setColor('#' + v);
+                        }
+
+                        $('#colorpicker_preview_color').css('background-color', '#' + v);
                     }
 
-                    // set wheel colour
-                    if (self._wheel) {
-                        self._wheel.setColor('#' + v);
+                    if (this.value !== v) {
+                        this.value = v;
                     }
-
-                    this.value = v;
                 }).trigger('change');
 
                 this._createTabs();
@@ -355,19 +357,21 @@
 
                     $('#colorpicker_preview_color').css('background-color', color);
 
-                    $('#colorpicker_color').on('change', function () {
-                        var v = this.value;
+                    $('#colorpicker_color').on('input change', function () {
+                        var v = this.value.replace(/^#/, '');
 
-                        if (v.substr(0, 1) === "#") {
-                            v = v.substring(1);
+                        // only apply complete hex values
+                        if (/^([0-9a-f]{3}){1,2}$/i.test(v)) {
+                            if (self._wheel) {
+                                self._wheel.setColor('#' + v);
+                            }
+
+                            $('#colorpicker_preview_color').css('background-color', '#' + v);
                         }
 
-                        // set wheel colour
-                        if (self._wheel) {
-                            self._wheel.setColor('#' + v);
+                        if (this.value !== v) {
+                            this.value = v;
                         }
-
-                        this.value = v;
                     }).trigger('change');
 
                     $('#colorpicker_insert').on('click', function (e) {
@@ -598,9 +602,9 @@
             var $hPoint = $('#' + hpId);
 
             function getPos($elm, e) {
-                var offset = $elm.offset();
-                var x = Math.max(0, Math.min((e.pageX - offset.left) / $elm.width(), 1));
-                var y = Math.max(0, Math.min((e.pageY - offset.top) / $elm.height(), 1));
+                var offset = $elm.offset(), oe = e.originalEvent || e;
+                var x = Math.max(0, Math.min((oe.pageX - offset.left) / $elm.width(), 1));
+                var y = Math.max(0, Math.min((oe.pageY - offset.top) / $elm.height(), 1));
                 return { x: x, y: y };
             }
 
@@ -632,11 +636,20 @@
             }
 
             function makeDraggable($elm, onDrag) {
-                $elm.on('mousedown', function (e) {
+                // pointer events cover mouse, touch and pen; touch-action stops touch scrolling
+                $elm.css('touch-action', 'none').on('pointerdown', function (e) {
+                    var id = e.originalEvent.pointerId;
+
                     onDrag(e);
-                    $(document).on('mousemove.colorpicker', onDrag).on('mouseup.colorpicker', function () {
-                        $(document).off('mousemove.colorpicker mouseup.colorpicker');
+
+                    $(document).on('pointermove.colorpicker', function (ev) {
+                        if (ev.originalEvent.pointerId === id) {
+                            onDrag(ev);
+                        }
+                    }).on('pointerup.colorpicker pointercancel.colorpicker', function () {
+                        $(document).off('pointermove.colorpicker pointerup.colorpicker pointercancel.colorpicker');
                     });
+
                     e.preventDefault();
                 });
             }

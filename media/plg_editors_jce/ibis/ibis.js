@@ -32004,6 +32004,10 @@
           updateColor(hsv);
         };
 
+        // stop touch scrolling so iOS hands the drag to the picker
+        svRootElm.style.touchAction = 'none';
+        hueRootElm.style.touchAction = 'none';
+
         self._svDragHelper = new ibis.ui.DragHelper(id + '-sv', {
           start: updateSaturationAndValue,
           drag:  updateSaturationAndValue
