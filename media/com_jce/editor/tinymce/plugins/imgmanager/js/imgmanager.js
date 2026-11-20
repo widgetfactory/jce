@@ -474,7 +474,8 @@
 
                     };
 
-                    img.src = src;
+                    // resolve against the site root, not the admin dialog url
+                    img.src = tinyMCEPopup.editor.documentBaseURI.toAbsolute(src);
                 } else {
                     $.each(['width', 'height'], function (i, k) {
                         var v = data[k] || "";
