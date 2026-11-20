@@ -957,6 +957,14 @@ class ProfileModel extends AdminModel
     {
         $filter = InputFilter::getInstance();
 
+        // name is required, the form rules are not run here
+        $data['name'] = trim($filter->clean($data['name'] ?? '', 'STRING'));
+
+        if ($data['name'] === '') {
+            $this->setError(Text::sprintf('JLIB_FORM_VALIDATE_FIELD_REQUIRED', Text::_('JGLOBAL_TITLE')));
+            return false;
+        }
+
         // get unfiltered config data
         $config = $data['config'] ?? [];
 
@@ -976,6 +984,15 @@ class ProfileModel extends AdminModel
 
         if (empty($data['components']) || empty($data['components_select'])) {
             $data['components'] = '';
+        }
+
+        // a profile must be assigned to at least one user group or user
+        $types = array_filter((array) ($data['types'] ?? []), 'strlen');
+        $users = array_filter((array) ($data['users'] ?? []), 'strlen');
+
+        if (empty($types) && empty($users)) {
+            $this->setError(Text::_('WF_PROFILES_ASSIGNMENT_REQUIRED'));
+            return false;
         }
 
         if (empty($data['users'])) {

@@ -20,6 +20,8 @@ $wa = $this->getDocument()->getWebAssetManager();
 $wa->useScript('keepalive')
     ->useScript('form.validate');
 
+Text::script('WF_PROFILES_ASSIGNMENT_REQUIRED');
+
 $wa->useScript('com_jce.profile.script')
 	->useStyle('com_jce.profile.style');
 
