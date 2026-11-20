@@ -12,6 +12,7 @@ namespace Wfe\Helper;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Router\SiteRouter;
 
 abstract class LinkHelper
 {
@@ -24,18 +25,20 @@ abstract class LinkHelper
      */
     public static function route($url)
     {
-        $app = Factory::getContainer()->get('site');
-        $router = $app->getRouter('site');
+        $router = Factory::getContainer()->get(SiteRouter::class);
 
         if (!$router) {
             return $url;
         }
 
         $uri = $router->build($url);
-        $url = $uri->toString();
-        $url = str_replace('/administrator/', '/', $url);
 
-        return $url;
+        // no menu item to route through, keep the non-SEF url
+        if ($uri->getVar('view') !== null) {
+            return $url;
+        }
+
+        return str_replace('/administrator/', '/', $uri->toString());
     }
 
     private static function getDefaultItemId()

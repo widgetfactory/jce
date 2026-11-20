@@ -133,11 +133,12 @@ abstract class AbstractProvider
             $url = \Wfe\Helper\LinkHelper::removeAlias($url);
         }
     
+        // remove Itemid if "home", so the router can find the matching menu item
+        $url = \Wfe\Helper\LinkHelper::removeHomeItemId($url);
+
         if ((bool) $this->getParam('sef_url', 0)) {
             $url = \Wfe\Helper\LinkHelper::route($url);
         }
-
-        $url = \Wfe\Helper\LinkHelper::removeHomeItemId($url);
 
         // remove itemId
         if ((bool) $this->getParam('itemid', 1) === false) {

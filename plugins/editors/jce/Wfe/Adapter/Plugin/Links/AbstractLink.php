@@ -82,10 +82,8 @@ class AbstractLink extends \Wfe\Adapter\Plugin\AbstractPlugin
     {
         $match = null;
 
-        $app = Factory::getContainer()->get('site');
-
         $component = ComponentHelper::getComponent($option);
-        $menu = $app->getMenu('site');
+        $menu = Factory::getApplication()->getMenu('site');
         $items = $menu->getItems('component_id', $component->id);
 
         if ($items) {
