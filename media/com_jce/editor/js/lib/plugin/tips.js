@@ -65,8 +65,8 @@
             }
 
             $(element).on('click', function (e) {
-                // let form controls (and labels for them) handle their own clicks
-                if ($(e.target).is(':input')) {
+                // let form controls inside the element (eg: label > checkbox) handle their own clicks
+                if (e.target !== this && $(e.target).is(':input')) {
                     return;
                 }
 

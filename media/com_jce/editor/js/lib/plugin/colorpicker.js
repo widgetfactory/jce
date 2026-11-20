@@ -271,19 +271,21 @@
                 // update element
                 $(this.element).val(color);
 
-                $('#colorpicker_color').on('change', function () {
-                    var v = this.value;
+                $('#colorpicker_color').on('input change', function () {
+                    var v = this.value.replace(/^#/, '');
 
-                    if (v.substr(0, 1) === "#") {
-                        v = v.substring(1);
+                    // only apply complete hex values
+                    if (/^([0-9a-f]{3}){1,2}$/i.test(v)) {
+                        if (self._wheel) {
+                            self._wheel.setColor('#' + v);
+                        }
+
+                        $('#colorpicker_preview_color').css('background-color', '#' + v);
                     }
 
-                    // set wheel colour
-                    if (self._wheel) {
-                        self._wheel.setColor('#' + v);
+                    if (this.value !== v) {
+                        this.value = v;
                     }
-
-                    this.value = v;
                 }).trigger('change');
 
                 this._createTabs();
@@ -355,19 +357,21 @@
 
                     $('#colorpicker_preview_color').css('background-color', color);
 
-                    $('#colorpicker_color').on('change', function () {
-                        var v = this.value;
+                    $('#colorpicker_color').on('input change', function () {
+                        var v = this.value.replace(/^#/, '');
 
-                        if (v.substr(0, 1) === "#") {
-                            v = v.substring(1);
+                        // only apply complete hex values
+                        if (/^([0-9a-f]{3}){1,2}$/i.test(v)) {
+                            if (self._wheel) {
+                                self._wheel.setColor('#' + v);
+                            }
+
+                            $('#colorpicker_preview_color').css('background-color', '#' + v);
                         }
 
-                        // set wheel colour
-                        if (self._wheel) {
-                            self._wheel.setColor('#' + v);
+                        if (this.value !== v) {
+                            this.value = v;
                         }
-
-                        this.value = v;
                     }).trigger('change');
 
                     $('#colorpicker_insert').on('click', function (e) {
