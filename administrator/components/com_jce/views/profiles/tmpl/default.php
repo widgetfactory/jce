@@ -88,6 +88,9 @@ if ($saveOrder) {
                         <?php foreach ($this->items as $i => $item):
     $canCheckin = $canAdmin || (int) $item->checked_out === $userId || !$item->checked_out;
     $canChange = $canEditState && $canCheckin;
+
+    // placeholder so profiles without a title can still be opened
+    $name = trim((string) $item->name) !== '' ? $this->escape($item->name) : Text::_('WF_PROFILES_NO_TITLE');
     ?>
 	                            <tr class="row<?php echo $i % 2; ?>">
 	                                <td class="order nowrap center hidden-phone text-center d-none d-md-table-cell">
@@ -119,10 +122,10 @@ if ($saveOrder) {
                                     <?php endif;?>
                                     <?php if ($canEdit): ?>
                                         <?php $editIcon = $item->checked_out ? '' : '<span class="mr-2" aria-hidden="true"></span>';?>
-                                        <a class="hasTooltip" href="<?php echo Route::_('index.php?option=com_jce&task=profile.edit&id=' . (int) $item->id); ?>" title="<?php echo Text::_('JACTION_EDIT'); ?> <?php echo $this->escape($item->name); ?>">
-                                            <?php echo $editIcon; ?><?php echo $this->escape($item->name); ?></a>
+                                        <a class="hasTooltip" href="<?php echo Route::_('index.php?option=com_jce&task=profile.edit&id=' . (int) $item->id); ?>" title="<?php echo Text::_('JACTION_EDIT'); ?> <?php echo $name; ?>">
+                                            <?php echo $editIcon; ?><?php echo $name; ?></a>
                                     <?php else: ?>
-                                            <?php echo $this->escape($item->name); ?>
+                                            <?php echo $name; ?>
                                     <?php endif;?>
                                 </td>
                                 <td class="nowrap hidden-phone d-none d-md-table-cell text-left">
