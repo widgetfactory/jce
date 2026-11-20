@@ -782,6 +782,14 @@ class JceModelProfile extends AdminModel
     {
         $filter = InputFilter::getInstance();
 
+        // name is required, the form rules are not run here
+        $data['name'] = trim($filter->clean(isset($data['name']) ? $data['name'] : '', 'STRING'));
+
+        if ($data['name'] === '') {
+            $this->setError(Text::sprintf('JLIB_FORM_VALIDATE_FIELD_REQUIRED', Text::_('JGLOBAL_TITLE')));
+            return false;
+        }
+
         // get unfiltered config data
         $config = isset($data['config']) ? $data['config'] : array();
 
@@ -798,6 +806,15 @@ class JceModelProfile extends AdminModel
 
         if (empty($data['components']) || empty($data['components_select'])) {
             $data['components'] = '';
+        }
+
+        // a profile must be assigned to at least one user group or user
+        $types = isset($data['types']) ? array_filter((array) $data['types'], 'strlen') : array();
+        $users = isset($data['users']) ? array_filter((array) $data['users'], 'strlen') : array();
+
+        if (empty($types) && empty($users)) {
+            $this->setError(Text::_('WF_PROFILES_ASSIGNMENT_REQUIRED'));
+            return false;
         }
 
         if (empty($data['users'])) {

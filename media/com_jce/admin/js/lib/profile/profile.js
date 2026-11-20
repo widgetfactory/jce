@@ -26,6 +26,21 @@
         if (task == 'profile.cancel') {
             $('.tab-pane :input[name]').prop('disabled', true);
         } else {
+            // run required field validation before submitting
+            if (document.formvalidator && !document.formvalidator.isValid(form)) {
+                return;
+            }
+
+            // a profile must be assigned to at least one user group or user
+            var assigned = $('#jform_types, #jform_users_select').find('option:selected').filter(function () {
+                return this.value !== '';
+            }).length;
+
+            if (!assigned) {
+                Joomla.renderMessages({ error: [Joomla.Text._('WF_PROFILES_ASSIGNMENT_REQUIRED')] });
+                return;
+            }
+
             // trigger onSubmit callback
             onSubmit();
         }

@@ -24,6 +24,7 @@ Text::script('ERROR');
 Text::script('WARNING');
 Text::script('NOTICE');
 Text::script('MESSAGE');
+Text::script('WF_PROFILES_ASSIGNMENT_REQUIRED');
 
 ?>
 <div class="ui-jce loading">
