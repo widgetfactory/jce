@@ -320,12 +320,12 @@ class JoomlalinksContent extends CMSObject
     {
         $wf = WFEditorPlugin::getInstance();
 
+        // remove Itemid if "home", so the router can find the matching menu item
+        $url = WFLinkHelper::removeHomeItemId($url);
+
         if ((bool) $wf->getParam('links.joomlalinks.sef_url', 0)) {
             $url = WFLinkHelper::route($url);
         }
-
-        // remove Itemid if "home"
-        $url = WFLinkHelper::removeHomeItemId($url);
 
         // remove Itemid if set
         if ((bool) $wf->getParam('links.joomlalinks.itemid', 1) === false) {

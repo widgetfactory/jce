@@ -32,10 +32,13 @@ abstract class WFLinkHelper
         }
 
         $uri = $router->build($url);
-        $url = $uri->toString();
-        $url = str_replace('/administrator/', '/', $url);
 
-        return $url;
+        // no menu item to route through, keep the non-SEF url
+        if ($uri->getVar('view') !== null) {
+            return $url;
+        }
+
+        return str_replace('/administrator/', '/', $uri->toString());
     }
 
     /**
