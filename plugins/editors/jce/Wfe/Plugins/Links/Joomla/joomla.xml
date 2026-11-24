@@ -23,10 +23,11 @@
                 </field>
 
                 <field name="providers" type="providerlist" multiple="true" label="WF_LINKS_JOOMLA_LIST_PROVIDERS" description="WF_LINKS_JOOMLA_LIST_PROVIDERS_DESC" default="contacts,content,weblinks,tags" layout="joomla.form.field.list-fancy-select">
-                    <option value="contacts">Contacts</option>
-                    <option value="content">Content</option>
-                    <option value="weblinks">Weblinks</option>
-                    <option value="tags">Tags</option>
+                    <option value="contacts">WF_LINKS_JOOMLALINKS_CONTACTS</option>
+                    <option value="content">WF_LINKS_JOOMLALINKS_CONTENT</option>
+                    <option value="menu">WF_LINKS_JOOMLALINKS_MENU</option>
+                    <option value="tags">WF_LINKS_JOOMLALINKS_TAGS</option>
+                    <option value="weblinks">WF_LINKS_JOOMLALINKS_WEBLINKS</option>
                 </field>
 
                 <field name="article_unpublished" type="yesno" default="0" label="WF_LINKS_JOOMLA_ARTICLE_UNPUBLISHED" description="WF_LINKS_JOOMLA_ARTICLE_UNPUBLISHED_DESC">
