@@ -22914,8 +22914,8 @@
       // reset validate setting
       editor.settings.validate = true;
 
-      // insert content
-      editor.execCommand('mceInsertContent', false, content);
+      // flag as paste so lists merge into a target list
+      editor.execCommand('mceInsertContent', false, { content: content, paste: true });
 
       // reset validate
       editor.settings.validate = validate;
@@ -23473,13 +23473,30 @@
               if (content) {
                   e.preventDefault();
 
+                  // Alt (Option) or Ctrl copies instead of moving
+                  var copy = e.altKey || e.ctrlKey;
+
                   // FF 45 doesn't paint a caret when dragging in text in due to focus call by execCommand
                   Delay.setEditorTimeout(editor, function () {
                       editor.undoManager.add();
 
-                      if (internal) {
+                      if (internal && !copy) {
+                          // the list item the dragged content starts in
+                          var dragItem = editor.dom.getParent(editor.selection.getStart(), 'li');
+
                           editor.execCommand('Delete', false, null, { skip_undo: true });
                           editor.selection.getRng().deleteContents();
+
+                          // remove a list item emptied by the move, and its list if now empty
+                          if (dragItem && dragItem.parentNode && editor.dom.isEmpty(dragItem) && !dragItem.contains(rng.startContainer)) {
+                              var dragList = dragItem.parentNode;
+
+                              editor.dom.remove(dragItem);
+
+                              if (editor.dom.isEmpty(dragList)) {
+                                  editor.dom.remove(dragList);
+                              }
+                          }
                       }
 
                       setFocusedRange(editor, rng);
@@ -25302,6 +25319,27 @@
           return dom.isBlock(elm) && !/H[1-6]/.test(elm.nodeName);
         }
 
+        function isList(elm) {
+          return elm && /^(UL|OL)$/.test(elm.nodeName);
+        }
+
+        // the list spanned by the selection, or the list of a fully selected list item
+        function getSelectedList(node) {
+          if (isList(node)) {
+            return node;
+          }
+
+          var li = dom.getParent(node, 'li', ed.getBody());
+
+          if (!li || !isList(li.parentNode)) {
+            return null;
+          }
+
+          var text = Zwsp.trim(li.textContent).trim();
+
+          return text && Zwsp.trim(rng.toString()).trim() === text ? li.parentNode : null;
+        }
+
         var node = rng.commonAncestorContainer;
 
         // skip if the node is the editor body
@@ -25336,9 +25374,20 @@
         // get all parents of the ancestor node, excluding the body
         var parents = dom.getParents(node, null, ed.getBody());
 
-        // filter to get inline and heading elements
+        // keep the list structure of whole list items
+        var list = getSelectedList(node);
+
+        // filter to get inline and heading elements, or every parent up to the list
         var elms = tinymce.grep(parents, function (elm) {
-          return elm.nodeType === 1 && !isBlock(elm);
+          if (elm.nodeType !== 1) {
+            return false;
+          }
+
+          if (list) {
+            return elm === list || list.contains(elm);
+          }
+
+          return !isBlock(elm);
         });
 
         // no elements selected, return range contents
