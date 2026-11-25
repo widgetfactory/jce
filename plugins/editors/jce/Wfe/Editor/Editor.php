@@ -279,39 +279,43 @@ class Editor
         return $options;
     }
 
+    // [skin, variant] from the profile, legacy skin names mapped
+    private function getEditorSkin()
+    {
+        $parts = explode('.', (string) $this->application->getParam('editor.toolbar_theme', 'modern'), 2);
+
+        // strip path characters, the values are used in file paths
+        $skin = preg_replace('/[^a-z0-9_-]/i', '', $parts[0]);
+        $variant = isset($parts[1]) ? preg_replace('/[^a-z0-9_-]/i', '', $parts[1]) : '';
+
+        // legacy skin names
+        switch ($skin) {
+            case '':
+                $skin = 'modern';
+                break;
+            case 'classic':
+                $skin = 'default';
+                break;
+            case 'o2k7':
+                $skin = 'office';
+                break;
+            case 'mobile':
+                $skin = 'modern';
+                $variant = 'touch';
+                break;
+        }
+
+        return array($skin, $variant);
+    }
+
     private function assignEditorSkin(&$settings)
     {
-        // get an editor instance
-        $wf = $this->application;
+        list($skin, $variant) = $this->getEditorSkin();
 
-        // assign skin - new default is "modern"
-        $settings['skin'] = $wf->getParam('editor.toolbar_theme', 'modern');
+        $settings['skin'] = $skin;
 
-        if (empty($settings['skin'])) {
-            $settings['skin'] = 'modern';
-        }
-
-
-        if (strpos($settings['skin'], '.') !== false) {
-            list($settings['skin'], $settings['skin_variant']) = explode('.', $settings['skin']);
-
-            if (!preg_match('#^[a-z0-9_-]+$#i', $settings['skin_variant'])) {
-                unset($settings['skin_variant']);
-            }
-        }
-
-        // classic has been removed
-        if ($settings['skin'] == 'classic') {
-            $settings['skin'] = 'default';
-        }
-
-        if ($settings['skin'] == 'o2k7') {
-            $settings['skin'] = 'office';
-        }
-
-        if ($settings['skin'] == 'mobile') {
-            $settings['skin'] = 'modern';
-            $settings['skin_variant'] = 'touch';
+        if ($variant) {
+            $settings['skin_variant'] = $variant;
         }
     }
 
@@ -1480,15 +1484,7 @@ class Editor
 
         $themes = explode(',', $themes);
 
-        // toolbar theme
-        $toolbar = explode('.', $wf->getParam('editor.toolbar_theme', 'default'));
-
-        // base skin value — strip any path characters before use in file paths
-        $skin = preg_replace('/[^a-zA-Z0-9_-]/', '', $toolbar[0]);
-
-        if (empty($skin)) {
-            $skin = 'default';
-        }
+        list($skin, $variant) = $this->getEditorSkin();
 
         switch ($type) {
             case 'language':
@@ -1606,12 +1602,6 @@ class Editor
 
                     $files[] = WF_EDITOR_MEDIA . '/css/editor.min.css';
 
-                    $variant = '';
-
-                    if (count($toolbar) > 1) {
-                        $variant = preg_replace('/[^a-zA-Z0-9_-]/', '', $toolbar[1]);
-                    }
-
                     // load 'default'
                     $files[] = WF_EDITOR_THEMES . '/' . $themes[0] . '/skins/default/ui.css';
 
@@ -1619,7 +1609,7 @@ class Editor
                         $files[] = WF_EDITOR_THEMES . '/' . $themes[0] . '/skins/' . $skin . '/ui.css';
                     }
 
-                    if (isset($variant)) {
+                    if ($variant) {
                         $files[] = WF_EDITOR_THEMES . '/' . $themes[0] . '/skins/' . $skin . '/ui.' . $variant . '.css';
                     }
                 }
