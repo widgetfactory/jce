@@ -48,11 +48,11 @@
                 </field>
 
                 <field name="providers" type="providerlist" multiple="true" label="WF_LINKS_JOOMLA_SEARCH_PROVIDERS" description="WF_LINKS_JOOMLA_SEARCH_PROVIDERS_DESC" default="categories,contacts,content,weblinks,tags" plugins="search" layout="joomla.form.field.list-fancy-select">
-                    <option value="categories">Categories</option>
-                    <option value="contacts">Contacts</option>
-                    <option value="content">Content</option>
-                    <option value="weblinks">Weblinks</option>
-                    <option value="tags">Tags</option>
+                    <option value="categories">PLG_SEARCH_CATEGORIES_CATEGORIES</option>
+                    <option value="contacts">PLG_SEARCH_CONTACTS_CONTACTS</option>
+                    <option value="content">PLG_SEARCH_CONTENT_CONTENT</option>
+                    <option value="tags">PLG_SEARCH_TAGS_TAGS</option>
+                    <option value="weblinks">PLG_SEARCH_WEBLINKS_WEBLINKS</option>
                 </field>
 
             </fieldset>
