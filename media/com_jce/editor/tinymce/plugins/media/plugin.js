@@ -125,7 +125,8 @@
         'facebook.com',
         'instagram.com',
         'bandcamp.com',
-        'calendly.com'
+        'calendly.com',
+        'w.soundcloud.com'
     ];
 
     var mediaProviders = {
