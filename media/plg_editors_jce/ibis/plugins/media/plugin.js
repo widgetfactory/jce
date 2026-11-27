@@ -185,7 +185,8 @@
         'bandcamp.com',
         'calendly.com',
         'tiktok.com',
-        'platform.twitter.com'
+        'platform.twitter.com',
+        'w.soundcloud.com'
     ];
 
     function extendSandboxExclusions(items) {
@@ -1983,6 +1984,7 @@
      * is derivative of works licensed under the GNU General Public License or
      * other free or open source software licenses.
      */
+
 
     ibis.PluginManager.add('media', function (ed, url) {
         var custom_sandbox_iframes_exclusions = ed.getParam('media_iframes_sandbox_exclusions');

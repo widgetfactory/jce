@@ -30,7 +30,8 @@ var sandbox_iframes_exclusions = [
     'bandcamp.com',
     'calendly.com',
     'tiktok.com',
-    'platform.twitter.com'
+    'platform.twitter.com',
+    'w.soundcloud.com'
 ];
 
 function extendSandboxExclusions(items) {
