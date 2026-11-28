@@ -257,7 +257,7 @@ function processSourcerer(editor, html) {
 
         match = editor.dom.decode(match);
 
-        return '<pre data-mce-code="shortcode" data-mce-label="sourcerer">' + editor.dom.encode(match) + '</pre>';
+        return '<pre data-mce-code="shortcode" data-mce-code-key="' + Content.CODE_KEY + '" data-mce-label="sourcerer">' + editor.dom.encode(match) + '</pre>';
     });
 }
 

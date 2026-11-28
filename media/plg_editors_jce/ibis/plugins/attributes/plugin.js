@@ -313,6 +313,13 @@
 
                         if (data.custom) {
                             each(data.custom, function (item) {
+                                each(item, function (value, name) {
+                                    // internal attributes are only set by the editor, eg: data-mce-object
+                                    if (name.charAt(0) === '_' || name.toLowerCase().indexOf('-mce-') !== -1) {
+                                        delete item[name];
+                                    }
+                                });
+
                                 data = extend(data, item);
                             });
 

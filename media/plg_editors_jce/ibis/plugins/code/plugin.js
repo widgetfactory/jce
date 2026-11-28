@@ -5,6 +5,27 @@
 
     const Node$1 = ibis.html.Node;
 
+    // marks code nodes this plugin created, so a data-mce-code arriving from outside is never trusted
+    const CODE_KEY = Array.prototype.map.call(window.crypto.getRandomValues(new Uint32Array(4)), function (n) {
+        return n.toString(36);
+    }).join('');
+
+    /**
+     * Remove the key from html that becomes the text of a code node, eg: a code node nested in xml
+     * @param {String} html
+     */
+    function removeCodeKey(html) {
+        return html.replace(/\sdata-mce-code-key="[^"]*"/g, '');
+    }
+
+    /**
+     * Get the data-mce-code attributes for a code node created by this plugin
+     * @param {String} type
+     */
+    function codeAttributes(type) {
+        return { 'data-mce-code': type, 'data-mce-code-key': CODE_KEY };
+    }
+
     /**
      * Create a ibis text node
      * @param {String} value
@@ -24,14 +45,12 @@
      */
     function createShortcodeHtml(editor, data, tag) {
         // decode data before re-encoding
-        data = editor.dom.decode(data);
+        data = removeCodeKey(editor.dom.decode(data));
 
         // replace newlines with linebreaks
         data = data.replace(/[\n\r]/gi, '<br />');
 
-        return editor.dom.createHTML(tag || 'pre', {
-            'data-mce-code': 'shortcode'
-        }, editor.dom.encode(data));
+        return editor.dom.createHTML(tag || 'pre', codeAttributes('shortcode'), editor.dom.encode(data));
     }
 
     /**
@@ -44,6 +63,8 @@
         type = type || 'script';
         tag = tag || 'pre';
 
+        data = removeCodeKey(data);
+
         var code_blocks = editor.settings.code_use_blocks !== false;
 
         // "protect" code if we are not using code blocks
@@ -52,21 +73,18 @@
             data = data.replace(/<br[^>]*?>/gi, '\n');
 
             // create placeholder span
-            return editor.dom.createHTML('img', {
+            return editor.dom.createHTML('img', ibis.extend({
                 src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
                 'data-mce-resize': 'false',
-                'data-mce-code': type,
                 'data-mce-type': 'placeholder',
                 'data-mce-value': escape(data)
-            });
+            }, codeAttributes(type)));
         }
 
-        return editor.dom.createHTML(tag, {
-            'data-mce-code': type
-        }, editor.dom.encode(data));
+        return editor.dom.createHTML(tag, codeAttributes(type), editor.dom.encode(data));
     }
 
-    var Content = { createTextNode, createShortcodeHtml, createHtml };
+    var Content = { CODE_KEY, codeAttributes, removeCodeKey, createTextNode, createShortcodeHtml, createHtml };
 
     const each$1 = ibis.each;
 
@@ -224,7 +242,7 @@
                     html.push('>');
 
                     for (let child of Array.from(node.childNodes)) {
-                        html.push(sanitizeNode(editor, child));
+                        html.push(sanitizeNode(editor, child, raw));
                     }
 
                     html.push('</', tagName, '>');
@@ -235,7 +253,7 @@
 
             case 3: {
                 var text = node.nodeValue;
-                text = editor.dom.encode(text, true);
+                text = raw ? text : editor.dom.encode(text, true);
                 html.push(text);
                 break;
             }
@@ -269,7 +287,7 @@
         }
 
         // text is encoded, otherwise an entity such as &lt;img&gt; becomes markup
-        return sanitizeNode(editor, doc.documentElement);
+        return sanitizeNode(editor, doc.documentElement, false);
     }
 
     /**
@@ -325,7 +343,7 @@
 
             match = editor.dom.decode(match);
 
-            return '<pre data-mce-code="shortcode" data-mce-label="sourcerer">' + editor.dom.encode(match) + '</pre>';
+            return '<pre data-mce-code="shortcode" data-mce-code-key="' + Content.CODE_KEY + '" data-mce-label="sourcerer">' + editor.dom.encode(match) + '</pre>';
         });
     }
 
@@ -724,9 +742,7 @@
 
                         editor.formatter.register('shortcode', {
                             block: 'pre',
-                            attributes: {
-                                'data-mce-code': 'shortcode'
-                            }
+                            attributes: Content.codeAttributes('shortcode')
                         });
 
                         return true;
@@ -744,9 +760,7 @@
 
                         editor.formatter.register(key, {
                             block: 'pre',
-                            attributes: {
-                                'data-mce-code': key
-                            },
+                            attributes: Content.codeAttributes(key),
                             onformat: function (elm) {
                                 // replace linebreaks with newlines
                                 each(editor.dom.select('br', elm), function (br) {
@@ -786,9 +800,7 @@
 
             editor.formatter.register('inline-shortcode', {
                 inline: 'span',
-                attributes: {
-                    'data-mce-code': 'shortcode'
-                }
+                attributes: Content.codeAttributes('shortcode')
             });
 
             editor.selection.onBeforeSetContent.addToTop(function (sel, o) {
@@ -867,13 +879,12 @@
                             value = ibis.trim(node.firstChild.value);
                         }
 
-                        var placeholder = Node.create('img', {
+                        var placeholder = Node.create('img', ibis.extend({
                             src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-                            'data-mce-code': node.name,
                             'data-mce-type': 'placeholder',
                             'data-mce-resize': 'false',
                             title: editor.dom.encode(value)
-                        });
+                        }, Content.codeAttributes(node.name)));
 
                         // eslint-disable-next-line no-loop-func
                         each(node.attributes, function (attr) {
@@ -890,18 +901,16 @@
                     }
 
                     // serialize to string
-                    value = new Serializer({
+                    value = Content.removeCodeKey(new Serializer({
                         validate: false
-                    }).serialize(node);
+                    }).serialize(node));
 
                     // trim
                     value = ibis.trim(value);
 
                     var pre = new Node('pre', 1);
 
-                    pre.attr({
-                        'data-mce-code': node.name
-                    });
+                    pre.attr(Content.codeAttributes(node.name));
 
                     var text = Content.createTextNode(value, false);
                     pre.append(text);
@@ -952,6 +961,17 @@
 
                 while (i--) {
                     node = nodes[i], parent = node.parent;
+
+                    // a code node without the key did not come from this plugin, so it is kept as plain content
+                    if (node.attr('data-mce-code-key') !== Content.CODE_KEY) {
+                        if (node.name === 'img') {
+                            node.remove();
+                        } else {
+                            node.attr({ 'data-mce-code': null, 'data-mce-code-key': null, 'data-mce-value': null, 'data-mce-type': null });
+                        }
+
+                        continue;
+                    }
 
                     // don't process placeholders
                     if (node.attr('data-mce-type') == 'placeholder') {
@@ -1016,6 +1036,9 @@
                     var root_block = false;
 
                     node = nodes[i];
+
+                    // the key only lives in the editor
+                    node.attr('data-mce-code-key', null);
 
                     var type = node.attr(name);
 

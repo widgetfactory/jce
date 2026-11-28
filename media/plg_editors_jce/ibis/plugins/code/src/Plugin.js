@@ -236,9 +236,7 @@ ibis.PluginManager.add('code', function (editor, url) {
 
                     editor.formatter.register('shortcode', {
                         block: 'pre',
-                        attributes: {
-                            'data-mce-code': 'shortcode'
-                        }
+                        attributes: Content.codeAttributes('shortcode')
                     });
 
                     return true;
@@ -256,9 +254,7 @@ ibis.PluginManager.add('code', function (editor, url) {
 
                     editor.formatter.register(key, {
                         block: 'pre',
-                        attributes: {
-                            'data-mce-code': key
-                        },
+                        attributes: Content.codeAttributes(key),
                         onformat: function (elm) {
                             // replace linebreaks with newlines
                             each(editor.dom.select('br', elm), function (br) {
@@ -298,9 +294,7 @@ ibis.PluginManager.add('code', function (editor, url) {
 
         editor.formatter.register('inline-shortcode', {
             inline: 'span',
-            attributes: {
-                'data-mce-code': 'shortcode'
-            }
+            attributes: Content.codeAttributes('shortcode')
         });
 
         editor.selection.onBeforeSetContent.addToTop(function (sel, o) {
@@ -379,13 +373,12 @@ ibis.PluginManager.add('code', function (editor, url) {
                         value = ibis.trim(node.firstChild.value);
                     }
 
-                    var placeholder = Node.create('img', {
+                    var placeholder = Node.create('img', ibis.extend({
                         src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-                        'data-mce-code': node.name,
                         'data-mce-type': 'placeholder',
                         'data-mce-resize': 'false',
                         title: editor.dom.encode(value)
-                    });
+                    }, Content.codeAttributes(node.name)));
 
                     // eslint-disable-next-line no-loop-func
                     each(node.attributes, function (attr) {
@@ -402,18 +395,16 @@ ibis.PluginManager.add('code', function (editor, url) {
                 }
 
                 // serialize to string
-                value = new Serializer({
+                value = Content.removeCodeKey(new Serializer({
                     validate: false
-                }).serialize(node);
+                }).serialize(node));
 
                 // trim
                 value = ibis.trim(value);
 
                 var pre = new Node('pre', 1);
 
-                pre.attr({
-                    'data-mce-code': node.name
-                });
+                pre.attr(Content.codeAttributes(node.name));
 
                 var text = Content.createTextNode(value, false);
                 pre.append(text);
@@ -464,6 +455,17 @@ ibis.PluginManager.add('code', function (editor, url) {
 
             while (i--) {
                 node = nodes[i], parent = node.parent;
+
+                // a code node without the key did not come from this plugin, so it is kept as plain content
+                if (node.attr('data-mce-code-key') !== Content.CODE_KEY) {
+                    if (node.name === 'img') {
+                        node.remove();
+                    } else {
+                        node.attr({ 'data-mce-code': null, 'data-mce-code-key': null, 'data-mce-value': null, 'data-mce-type': null });
+                    }
+
+                    continue;
+                }
 
                 // don't process placeholders
                 if (node.attr('data-mce-type') == 'placeholder') {
@@ -528,6 +530,9 @@ ibis.PluginManager.add('code', function (editor, url) {
                 var root_block = false;
 
                 node = nodes[i];
+
+                // the key only lives in the editor
+                node.attr('data-mce-code-key', null);
 
                 var type = node.attr(name);
 

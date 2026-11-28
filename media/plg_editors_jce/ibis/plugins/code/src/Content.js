@@ -1,5 +1,26 @@
 const Node = ibis.html.Node;
 
+// marks code nodes this plugin created, so a data-mce-code arriving from outside is never trusted
+const CODE_KEY = Array.prototype.map.call(window.crypto.getRandomValues(new Uint32Array(4)), function (n) {
+    return n.toString(36);
+}).join('');
+
+/**
+ * Remove the key from html that becomes the text of a code node, eg: a code node nested in xml
+ * @param {String} html
+ */
+function removeCodeKey(html) {
+    return html.replace(/\sdata-mce-code-key="[^"]*"/g, '');
+}
+
+/**
+ * Get the data-mce-code attributes for a code node created by this plugin
+ * @param {String} type
+ */
+function codeAttributes(type) {
+    return { 'data-mce-code': type, 'data-mce-code-key': CODE_KEY };
+}
+
 /**
  * Create a ibis text node
  * @param {String} value
@@ -19,14 +40,12 @@ function createTextNode(value, raw) {
  */
 function createShortcodeHtml(editor, data, tag) {
     // decode data before re-encoding
-    data = editor.dom.decode(data);
+    data = removeCodeKey(editor.dom.decode(data));
 
     // replace newlines with linebreaks
     data = data.replace(/[\n\r]/gi, '<br />');
 
-    return editor.dom.createHTML(tag || 'pre', {
-        'data-mce-code': 'shortcode'
-    }, editor.dom.encode(data));
+    return editor.dom.createHTML(tag || 'pre', codeAttributes('shortcode'), editor.dom.encode(data));
 }
 
 /**
@@ -39,6 +58,8 @@ function createHtml(editor, data, type, tag) {
     type = type || 'script';
     tag = tag || 'pre';
 
+    data = removeCodeKey(data);
+
     var code_blocks = editor.settings.code_use_blocks !== false;
 
     // "protect" code if we are not using code blocks
@@ -47,18 +68,15 @@ function createHtml(editor, data, type, tag) {
         data = data.replace(/<br[^>]*?>/gi, '\n');
 
         // create placeholder span
-        return editor.dom.createHTML('img', {
+        return editor.dom.createHTML('img', ibis.extend({
             src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
             'data-mce-resize': 'false',
-            'data-mce-code': type,
             'data-mce-type': 'placeholder',
             'data-mce-value': escape(data)
-        });
+        }, codeAttributes(type)));
     }
 
-    return editor.dom.createHTML(tag, {
-        'data-mce-code': type
-    }, editor.dom.encode(data));
+    return editor.dom.createHTML(tag, codeAttributes(type), editor.dom.encode(data));
 }
 
-export default { createTextNode, createShortcodeHtml, createHtml };
+export default { CODE_KEY, codeAttributes, removeCodeKey, createTextNode, createShortcodeHtml, createHtml };

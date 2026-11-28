@@ -11669,6 +11669,7 @@
    * See https://github.com/cure53/DOMPurify/blob/main/LICENSE
    */
 
+
   /**
    * Copyright (c) 2025 Ryan Demmer
    * Licensed under the GNU General Public License v2.0 or later
@@ -11722,11 +11723,15 @@
            */
           self.mode = null;
 
+          // true while sanitizing html the editor stored itself, see sanitize()
+          var stored = false;
+
           /**
            * Moves event attributes between their live and stored names.
            *
            * A stored attribute arriving from outside is always dropped, as only the editor can
            * produce one, so a forged or stale value can never become a handler on the way out.
+           * Media placeholder attributes (data-mce-object, data-mce-html, data-mce-p-*) are dropped too.
            *
            * @param {Element} node Element to process.
            */
@@ -11735,29 +11740,58 @@
                   return;
               }
 
-              var attrs = node.attributes, i, name, tag = node.tagName.toLowerCase();
+              var tag = node.tagName.toLowerCase(), allow = settings.allow_event_attributes, live = [];
 
-              for (i = attrs.length - 1; i >= 0; i--) {
-                  name = attrs[i].name.toLowerCase();
+              // stored attributes first, so the result does not depend on attribute order
+              Array.prototype.slice.call(node.attributes).forEach(function (attr) {
+                  var name = attr.name.toLowerCase(), value = attr.value, event;
 
-                  if (name.indexOf('data-mce-on') === 0) {
-                      if (self.mode === 'restore' && settings.allow_event_attributes) {
-                          node.setAttribute(name.substr(9), attrs[i].value);
-                      }
-
-                      node.removeAttribute(name);
-
-                      continue;
+                  if (name.indexOf('on') === 0) {
+                      live.push(attr);
+                      return;
                   }
 
-                  if (self.mode === 'store' && name.indexOf('on') === 0) {
-                      if (settings.allow_event_attributes && schema.isValid(tag, name)) {
-                          node.setAttribute('data-mce-' + name, attrs[i].value);
+                  // media placeholders are only created by parser filters, so incoming ones are forged
+                  if (/^data-mce-(object$|html$|p-)/.test(name)) {
+                      if (self.mode === 'store' && !(stored && (allow || name.indexOf('data-mce-p-on') !== 0))) {
+                          node.removeAttribute(attr.name);
                       }
 
-                      node.removeAttribute(name);
+                      return;
                   }
+
+                  if (name.indexOf('data-mce-on') !== 0) {
+                      return;
+                  }
+
+                  event = name.substr(9);
+
+                  // editor produced html from an earlier store pass keeps its stored attributes
+                  if (self.mode === 'store' && stored && allow && schema.isValid(tag, event)) {
+                      return;
+                  }
+
+                  node.removeAttribute(attr.name);
+
+                  // a live attribute of the same name wins, as the stored one can only have come from outside
+                  if (self.mode === 'restore' && allow && !node.hasAttribute(event)) {
+                      node.setAttribute(event, value);
+                  }
+              });
+
+              if (self.mode !== 'store') {
+                  return;
               }
+
+              live.forEach(function (attr) {
+                  var name = attr.name.toLowerCase(), value = attr.value;
+
+                  node.removeAttribute(attr.name);
+
+                  if (allow && schema.isValid(tag, name)) {
+                      node.setAttribute('data-mce-' + name, value);
+                  }
+              });
           }
 
           function isBooleanAttribute(name) {
@@ -12138,9 +12172,20 @@
            * Sanitizes a DOM tree or HTML fragment.
            * @param {Element} body - Root element to sanitize.
            * @param {string}  mimeType - MIME type hint (unused).
+           * @param {Boolean} isStored - Html came from an earlier store pass, never set for outside html.
            * @returns {Element} The sanitized root element.
            */
-          this.sanitize = function (body, mimeType) {
+          this.sanitize = function (body, mimeType, isStored) {
+              stored = !!isStored;
+
+              try {
+                  return sanitize(body, mimeType);
+              } finally {
+                  stored = false;
+              }
+          };
+
+          function sanitize(body, mimeType) {
               if (settings.sanitize_html !== false) {
                   return purify$1(body, mimeType);
               }
@@ -12161,7 +12206,7 @@
               }
 
               return body;
-          };
+          }
       };
   })(ibis);
 
@@ -12325,6 +12370,7 @@
        * @method parse
        * @param {String} html Html string to sax parse.
        * @param {Object} args Optional args object that gets passed to all filter functions.
+       * Set args.stored only for html the editor produced itself, it keeps stored data-mce-on* attributes.
        * @return {ibis.html.Node} Root node containing the tree.
        */
       self.parse = function (html, args) {
@@ -12596,9 +12642,10 @@
          * @param {String} html     - The raw HTML to parse.
          * @param {String} rootName - Tag to use as the fragment root (e.g. 'table', 'tr').
          * @param {String} format   - Either 'html' or 'xhtml', which picks the parsing MIME type.
+         * @param {Boolean} stored  - Html came from an earlier store pass, so stored event attributes are kept.
          * @return {Element}        - The sanitized DOM element (body or its firstChild).
          */
-        function parseAndSanitizeWithContext(html, rootName, format) {
+        function parseAndSanitizeWithContext(html, rootName, format, stored) {
           var mimeType = format === 'xhtml' ? 'application/xhtml+xml' : 'text/html';
           var specialElements = schema.getSpecialElements();
 
@@ -12621,7 +12668,7 @@
 
           var body = nativeParser.parseFromString(makeWrap(), mimeType).body;
 
-          body = Sanitizer.sanitize(body, mimeType);
+          body = Sanitizer.sanitize(body, mimeType, stored);
 
           // the sanitizer may have removed the wrapper, so fall back to the empty body
           return isSpecialRoot ? (body.firstChild || body) : body;
@@ -12787,7 +12834,7 @@
 
         var rootName = (args.context || settings.root_name).toLowerCase();
 
-        var element = parseAndSanitizeWithContext(html, rootName, args.format);
+        var element = parseAndSanitizeWithContext(html, rootName, args.format, args.stored === true);
 
         TransparentElements.updateChildren(schema, element);
 
@@ -17454,9 +17501,6 @@
       var parents = [];
 
       for (node = node.parentNode; node != rootNode; node = node.parentNode) {
-        if (predicate && predicate(node)) {
-          break;
-        }
 
         parents.push(node);
       }
@@ -20479,6 +20523,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   const internalHtmlMimeType = internalHtmlMime();
 
   var clipboardData = {
@@ -20523,11 +20568,11 @@
 
   var FakeClipboard = /*#__PURE__*/Object.freeze({
     __proto__: null,
-    hasData: hasData,
+    clearData: clearData,
     getData: getData$1,
     getTimestamp: getTimestamp,
-    setData: setData,
-    clearData: clearData
+    hasData: hasData,
+    setData: setData
   });
 
   /**
@@ -20539,6 +20584,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var noop = function () { };
 
@@ -20759,7 +20805,7 @@
   }
 
   function processStylesheets(content, embed_stylesheet) {
-    var div = DOM.create('div', {}, content), styles = {}, css = '';
+    var div = DOM.create('div', {}, content), styles = {};
 
     styles = ibis.extend(styles, parseCSS(content));
 
@@ -20779,16 +20825,10 @@
         return true;
       }
       
-      if (!embed_stylesheet) {
+      {
         DOM.setStyles(DOM.select(selector, div), value.styles);
-      } else {
-        css += value.text;
       }
     });
-
-    if (css) {
-      div.prepend(DOM.create('style', { type: 'text/css' }, css));
-    }
 
     content = div.innerHTML;
 
@@ -20972,6 +21012,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var each$5 = ibis.each;
 
@@ -21344,6 +21385,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var each$4 = ibis.each,
       Schema = ibis.html.Schema,
@@ -22282,6 +22324,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   var each$3 = ibis.each;
   var isIE$1 = ibis.isIE || ibis.isIE12;
 
@@ -22704,6 +22747,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var each$2 = ibis.each,
       VK = ibis.VK,
@@ -23393,6 +23437,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   var RangeUtils = ibis.dom.RangeUtils, Delay = ibis.util.Delay;
 
   var getCaretRangeFromEvent = function (editor, e) {
@@ -23790,6 +23835,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var Dispatcher = ibis.util.Dispatcher;
 
@@ -24440,7 +24486,7 @@
 
         timer = setTimeout(function () {
           callback.apply(this, args);
-        }, time || 0);
+        }, 0);
       };
 
       func.stop = function () {
@@ -26459,6 +26505,18 @@
        *
        * Example of what happens: <body>text</body> becomes <body>text<br><br></body>
        */
+      function removePlaceholderAttributes(rootNode) {
+        for (var node = rootNode; node; node = node.walk()) {
+          var attrs = node.attributes, i = attrs ? attrs.length : 0;
+
+          while (i--) {
+            if (/^data-mce-(object$|html$|value$|p-)/.test(attrs[i].name)) {
+              node.attr(attrs[i].name, null);
+            }
+          }
+        }
+      }
+
       function trimTrailingBr(rootNode) {
         var brNode1, brNode2;
 
@@ -26841,6 +26899,9 @@
           // Parse HTML
           rootNode = htmlParser.parse(ibis.trim(args.getInner ? clonedNode.innerHTML : dom.getOuterHTML(clonedNode)), args);
           trimTrailingBr(rootNode);
+
+          // placeholder attributes no plugin filter converted must not leave the editor, data-mce-code is unwrapped later on PostProcess
+          removePlaceholderAttributes(rootNode);
 
           // Serialize HTML
           htmlSerializer = new ibis.html.Serializer(settings, schema);
@@ -39410,7 +39471,8 @@
         if (!node || (node === node2 && node.nodeName === 'BR')) { ///
           editor.dom.setHTML(parentNode, value);
         } else {
-          editor.selection.setContent(value);
+          // value was already through a store pass in insertHtmlAtCaret
+          editor.selection.setContent(value, { format: 'html', stored: true });
         }
       }
     };
@@ -39673,9 +39735,11 @@
       parentNode = selection.getNode();
 
       // Parse the fragment within the context of the parent node
+      // value was sanitized by the onBeforeSetContent pass above, so keep its stored event attributes
       var parserArgs = {
         context: parentNode.nodeName.toLowerCase(),
-        data: details.data
+        data: details.data,
+        stored: true
       };
 
       fragment = parser.parse(value, parserArgs);
@@ -39736,7 +39800,8 @@
 
         // Get the outer/inner HTML depending on if we are in the root and parser and serialize that
         value = parentNode === rootNode ? rootNode.innerHTML : dom.getOuterHTML(parentNode);
-        var root = parser.parse(value);
+        // editor content, so keep its stored event attributes
+        var root = parser.parse(value, { stored: true });
 
         var markerNodes = findMarkerNode(root);
 
@@ -44223,7 +44288,7 @@
             }
 
             // Never split block elements if the format is mixed
-            if (split && (!format.mixed || !isBlock(formatRoot))) {
+            if ((!format.mixed || !isBlock(formatRoot))) {
               container = dom.split(formatRoot, container);
             }
 
@@ -44238,7 +44303,7 @@
         }
 
         function splitToFormatRoot(container) {
-          return wrapAndSplit(findFormatRoot(container), container, container, true);
+          return wrapAndSplit(findFormatRoot(container), container, container);
         }
 
         function unwrap(start) {
@@ -48838,7 +48903,7 @@
   })();
 
   function split(str, delim) {
-      return (str || '').split(delim || ',');
+      return (str || '').split(',');
   }
 
   // list of HTML tags
@@ -49385,6 +49450,27 @@
 
       const Node$1 = ibis.html.Node;
 
+      // marks code nodes this plugin created, so a data-mce-code arriving from outside is never trusted
+      const CODE_KEY = Array.prototype.map.call(window.crypto.getRandomValues(new Uint32Array(4)), function (n) {
+          return n.toString(36);
+      }).join('');
+
+      /**
+       * Remove the key from html that becomes the text of a code node, eg: a code node nested in xml
+       * @param {String} html
+       */
+      function removeCodeKey(html) {
+          return html.replace(/\sdata-mce-code-key="[^"]*"/g, '');
+      }
+
+      /**
+       * Get the data-mce-code attributes for a code node created by this plugin
+       * @param {String} type
+       */
+      function codeAttributes(type) {
+          return { 'data-mce-code': type, 'data-mce-code-key': CODE_KEY };
+      }
+
       /**
        * Create a ibis text node
        * @param {String} value
@@ -49404,14 +49490,12 @@
        */
       function createShortcodeHtml(editor, data, tag) {
           // decode data before re-encoding
-          data = editor.dom.decode(data);
+          data = removeCodeKey(editor.dom.decode(data));
 
           // replace newlines with linebreaks
           data = data.replace(/[\n\r]/gi, '<br />');
 
-          return editor.dom.createHTML(tag || 'pre', {
-              'data-mce-code': 'shortcode'
-          }, editor.dom.encode(data));
+          return editor.dom.createHTML(tag || 'pre', codeAttributes('shortcode'), editor.dom.encode(data));
       }
 
       /**
@@ -49424,6 +49508,8 @@
           type = type || 'script';
           tag = tag || 'pre';
 
+          data = removeCodeKey(data);
+
           var code_blocks = editor.settings.code_use_blocks !== false;
 
           // "protect" code if we are not using code blocks
@@ -49432,21 +49518,18 @@
               data = data.replace(/<br[^>]*?>/gi, '\n');
 
               // create placeholder span
-              return editor.dom.createHTML('img', {
+              return editor.dom.createHTML('img', ibis.extend({
                   src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
                   'data-mce-resize': 'false',
-                  'data-mce-code': type,
                   'data-mce-type': 'placeholder',
                   'data-mce-value': escape(data)
-              });
+              }, codeAttributes(type)));
           }
 
-          return editor.dom.createHTML(tag, {
-              'data-mce-code': type
-          }, editor.dom.encode(data));
+          return editor.dom.createHTML(tag, codeAttributes(type), editor.dom.encode(data));
       }
 
-      var Content = { createTextNode, createShortcodeHtml, createHtml };
+      var Content = { CODE_KEY, codeAttributes, removeCodeKey, createTextNode, createShortcodeHtml, createHtml };
 
       const each$1 = ibis.each;
 
@@ -49705,7 +49788,7 @@
 
               match = editor.dom.decode(match);
 
-              return '<pre data-mce-code="shortcode" data-mce-label="sourcerer">' + editor.dom.encode(match) + '</pre>';
+              return '<pre data-mce-code="shortcode" data-mce-code-key="' + Content.CODE_KEY + '" data-mce-label="sourcerer">' + editor.dom.encode(match) + '</pre>';
           });
       }
 
@@ -50104,9 +50187,7 @@
 
                           editor.formatter.register('shortcode', {
                               block: 'pre',
-                              attributes: {
-                                  'data-mce-code': 'shortcode'
-                              }
+                              attributes: Content.codeAttributes('shortcode')
                           });
 
                           return true;
@@ -50124,9 +50205,7 @@
 
                           editor.formatter.register(key, {
                               block: 'pre',
-                              attributes: {
-                                  'data-mce-code': key
-                              },
+                              attributes: Content.codeAttributes(key),
                               onformat: function (elm) {
                                   // replace linebreaks with newlines
                                   each(editor.dom.select('br', elm), function (br) {
@@ -50166,9 +50245,7 @@
 
               editor.formatter.register('inline-shortcode', {
                   inline: 'span',
-                  attributes: {
-                      'data-mce-code': 'shortcode'
-                  }
+                  attributes: Content.codeAttributes('shortcode')
               });
 
               editor.selection.onBeforeSetContent.addToTop(function (sel, o) {
@@ -50247,13 +50324,12 @@
                               value = ibis.trim(node.firstChild.value);
                           }
 
-                          var placeholder = Node.create('img', {
+                          var placeholder = Node.create('img', ibis.extend({
                               src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-                              'data-mce-code': node.name,
                               'data-mce-type': 'placeholder',
                               'data-mce-resize': 'false',
                               title: editor.dom.encode(value)
-                          });
+                          }, Content.codeAttributes(node.name)));
 
                           // eslint-disable-next-line no-loop-func
                           each(node.attributes, function (attr) {
@@ -50270,18 +50346,16 @@
                       }
 
                       // serialize to string
-                      value = new Serializer({
+                      value = Content.removeCodeKey(new Serializer({
                           validate: false
-                      }).serialize(node);
+                      }).serialize(node));
 
                       // trim
                       value = ibis.trim(value);
 
                       var pre = new Node('pre', 1);
 
-                      pre.attr({
-                          'data-mce-code': node.name
-                      });
+                      pre.attr(Content.codeAttributes(node.name));
 
                       var text = Content.createTextNode(value, false);
                       pre.append(text);
@@ -50332,6 +50406,17 @@
 
                   while (i--) {
                       node = nodes[i], parent = node.parent;
+
+                      // a code node without the key did not come from this plugin, so it is kept as plain content
+                      if (node.attr('data-mce-code-key') !== Content.CODE_KEY) {
+                          if (node.name === 'img') {
+                              node.remove();
+                          } else {
+                              node.attr({ 'data-mce-code': null, 'data-mce-code-key': null, 'data-mce-value': null, 'data-mce-type': null });
+                          }
+
+                          continue;
+                      }
 
                       // don't process placeholders
                       if (node.attr('data-mce-type') == 'placeholder') {
@@ -50396,6 +50481,9 @@
                       var root_block = false;
 
                       node = nodes[i];
+
+                      // the key only lives in the editor
+                      node.attr('data-mce-code-key', null);
 
                       var type = node.attr(name);
 
@@ -53543,7 +53631,7 @@
       var count = 0;
 
       function uniqueId(prefix) {
-          return (prefix || 'blobid') + (count++);
+          return ('blobid') + (count++);
       }
 
       function isSupportedImage(value) {

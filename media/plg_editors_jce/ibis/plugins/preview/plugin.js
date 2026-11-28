@@ -89,9 +89,10 @@
                 });
 
                 // create iframe
+                // sandboxed without allow-same-origin, so preview content cannot reach the admin page
                 iframe = DOM.add(preview, 'iframe', {
                     frameborder: 0,
-                    src: 'javascript:""',
+                    sandbox: 'allow-scripts allow-popups',
                     id: ed.id + '_editor_preview_iframe'
                 });
             }
@@ -118,34 +119,45 @@
 
             var content = ed.getContent();
 
-            function update(text) {
-                var doc = iframe.contentWindow.document, css = [];
-
+            function render(text, styles) {
                 var html = '<!DOCTYPE html>';
                 html += '<head xmlns="http://www.w3.org/1999/xhtml">';
                 html += '<base href="' + s.document_base_url + '" />';
                 html += '<meta http-equiv="X-UA-Compatible" content="IE=7" />';
                 html += '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />';
-
-                if (s.compress.css) {
-                    css = [s.site_url + 'index.php?option=com_jce&task=editor.pack&type=css&slot=preview&' + s.query];
-                } else {
-                    css = ed.contentCSS;
-                }
-
-                ibis.each(css, function (url) {
-                    html += '<link href="' + url + '" rel="stylesheet" type="text/css" />';
-                });
-
+                html += styles;
                 html += '</head><body style="margin:5px;">';
                 html += '' + text + '';
                 html += '</body></html>';
 
-                doc.open();
-                doc.write(html);
-                doc.close();
+                iframe.srcdoc = html;
 
                 DOM.removeClass(container, 'mce-loading');
+            }
+
+            function update(text) {
+                var styles = '';
+
+                // the sandboxed preview has no session, so the packed css is fetched here and inlined
+                if (s.compress.css) {
+                    ibis.util.XHR.send({
+                        url: s.site_url + 'index.php?option=com_jce&task=editor.pack&type=css&slot=preview&' + s.query,
+                        success: function (css) {
+                            render(text, '<style type="text/css">' + css + '</style>');
+                        },
+                        error: function () {
+                            render(text, '');
+                        }
+                    });
+
+                    return;
+                }
+
+                ibis.each(ed.contentCSS, function (url) {
+                    styles += '<link href="' + url + '" rel="stylesheet" type="text/css" />';
+                });
+
+                render(text, styles);
             }
 
             // load preview data
