@@ -11723,11 +11723,15 @@
            */
           self.mode = null;
 
+          // true while sanitizing html the editor stored itself, see sanitize()
+          var stored = false;
+
           /**
            * Moves event attributes between their live and stored names.
            *
            * A stored attribute arriving from outside is always dropped, as only the editor can
            * produce one, so a forged or stale value can never become a handler on the way out.
+           * Media placeholder attributes (data-mce-object, data-mce-html, data-mce-p-*) are dropped too.
            *
            * @param {Element} node Element to process.
            */
@@ -11736,29 +11740,58 @@
                   return;
               }
 
-              var attrs = node.attributes, i, name, tag = node.tagName.toLowerCase();
+              var tag = node.tagName.toLowerCase(), allow = settings.allow_event_attributes, live = [];
 
-              for (i = attrs.length - 1; i >= 0; i--) {
-                  name = attrs[i].name.toLowerCase();
+              // stored attributes first, so the result does not depend on attribute order
+              Array.prototype.slice.call(node.attributes).forEach(function (attr) {
+                  var name = attr.name.toLowerCase(), value = attr.value, event;
 
-                  if (name.indexOf('data-mce-on') === 0) {
-                      if (self.mode === 'restore' && settings.allow_event_attributes) {
-                          node.setAttribute(name.substr(9), attrs[i].value);
-                      }
-
-                      node.removeAttribute(name);
-
-                      continue;
+                  if (name.indexOf('on') === 0) {
+                      live.push(attr);
+                      return;
                   }
 
-                  if (self.mode === 'store' && name.indexOf('on') === 0) {
-                      if (settings.allow_event_attributes && schema.isValid(tag, name)) {
-                          node.setAttribute('data-mce-' + name, attrs[i].value);
+                  // media placeholders are only created by parser filters, so incoming ones are forged
+                  if (/^data-mce-(object$|html$|p-)/.test(name)) {
+                      if (self.mode === 'store' && !(stored && (allow || name.indexOf('data-mce-p-on') !== 0))) {
+                          node.removeAttribute(attr.name);
                       }
 
-                      node.removeAttribute(name);
+                      return;
                   }
+
+                  if (name.indexOf('data-mce-on') !== 0) {
+                      return;
+                  }
+
+                  event = name.substr(9);
+
+                  // editor produced html from an earlier store pass keeps its stored attributes
+                  if (self.mode === 'store' && stored && allow && schema.isValid(tag, event)) {
+                      return;
+                  }
+
+                  node.removeAttribute(attr.name);
+
+                  // a live attribute of the same name wins, as the stored one can only have come from outside
+                  if (self.mode === 'restore' && allow && !node.hasAttribute(event)) {
+                      node.setAttribute(event, value);
+                  }
+              });
+
+              if (self.mode !== 'store') {
+                  return;
               }
+
+              live.forEach(function (attr) {
+                  var name = attr.name.toLowerCase(), value = attr.value;
+
+                  node.removeAttribute(attr.name);
+
+                  if (allow && schema.isValid(tag, name)) {
+                      node.setAttribute('data-mce-' + name, value);
+                  }
+              });
           }
 
           function isBooleanAttribute(name) {
@@ -12142,9 +12175,20 @@
            * Sanitizes a DOM tree or HTML fragment.
            * @param {Element} body - Root element to sanitize.
            * @param {string}  mimeType - MIME type hint (unused).
+           * @param {Boolean} isStored - Html came from an earlier store pass, never set for outside html.
            * @returns {Element} The sanitized root element.
            */
-          this.sanitize = function (body, mimeType) {
+          this.sanitize = function (body, mimeType, isStored) {
+              stored = !!isStored;
+
+              try {
+                  return sanitize(body, mimeType);
+              } finally {
+                  stored = false;
+              }
+          };
+
+          function sanitize(body, mimeType) {
               if (settings.sanitize_html !== false) {
                   return purify$1(body, mimeType);
               }
@@ -12165,7 +12209,7 @@
               }
 
               return body;
-          };
+          }
       };
   })(tinymce);
 
@@ -12329,6 +12373,7 @@
        * @method parse
        * @param {String} html Html string to sax parse.
        * @param {Object} args Optional args object that gets passed to all filter functions.
+       * Set args.stored only for html the editor produced itself, it keeps stored data-mce-on* attributes.
        * @return {tinymce.html.Node} Root node containing the tree.
        */
       self.parse = function (html, args) {
@@ -12600,9 +12645,10 @@
          * @param {String} html     - The raw HTML to parse.
          * @param {String} rootName - Tag to use as the fragment root (e.g. 'table', 'tr').
          * @param {String} format   - Either 'html' or 'xhtml', which picks the parsing MIME type.
+         * @param {Boolean} stored  - Html came from an earlier store pass, so stored event attributes are kept.
          * @return {Element}        - The sanitized DOM element (body or its firstChild).
          */
-        function parseAndSanitizeWithContext(html, rootName, format) {
+        function parseAndSanitizeWithContext(html, rootName, format, stored) {
           var mimeType = format === 'xhtml' ? 'application/xhtml+xml' : 'text/html';
           var specialElements = schema.getSpecialElements();
 
@@ -12625,7 +12671,7 @@
 
           var body = nativeParser.parseFromString(makeWrap(), mimeType).body;
 
-          body = Sanitizer.sanitize(body, mimeType);
+          body = Sanitizer.sanitize(body, mimeType, stored);
 
           // the sanitizer may have removed the wrapper, so fall back to the empty body
           return isSpecialRoot ? (body.firstChild || body) : body;
@@ -12791,7 +12837,7 @@
 
         var rootName = (args.context || settings.root_name).toLowerCase();
 
-        var element = parseAndSanitizeWithContext(html, rootName, args.format);
+        var element = parseAndSanitizeWithContext(html, rootName, args.format, args.stored === true);
 
         TransparentElements.updateChildren(schema, element);
 
@@ -26476,6 +26522,18 @@
        *
        * Example of what happens: <body>text</body> becomes <body>text<br><br></body>
        */
+      function removePlaceholderAttributes(rootNode) {
+        for (var node = rootNode; node; node = node.walk()) {
+          var attrs = node.attributes, i = attrs ? attrs.length : 0;
+
+          while (i--) {
+            if (/^data-mce-(object$|html$|value$|p-)/.test(attrs[i].name)) {
+              node.attr(attrs[i].name, null);
+            }
+          }
+        }
+      }
+
       function trimTrailingBr(rootNode) {
         var brNode1, brNode2;
 
@@ -26858,6 +26916,9 @@
           // Parse HTML
           rootNode = htmlParser.parse(tinymce.trim(args.getInner ? clonedNode.innerHTML : dom.getOuterHTML(clonedNode)), args);
           trimTrailingBr(rootNode);
+
+          // placeholder attributes no plugin filter converted must not leave the editor, data-mce-code is unwrapped later on PostProcess
+          removePlaceholderAttributes(rootNode);
 
           // Serialize HTML
           htmlSerializer = new tinymce.html.Serializer(settings, schema);
@@ -38698,7 +38759,8 @@
         if (!node || (node === node2 && node.nodeName === 'BR')) { ///
           editor.dom.setHTML(parentNode, value);
         } else {
-          editor.selection.setContent(value);
+          // value was already through a store pass in insertHtmlAtCaret
+          editor.selection.setContent(value, { format: 'html', stored: true });
         }
       }
     };
@@ -38961,9 +39023,11 @@
       parentNode = selection.getNode();
 
       // Parse the fragment within the context of the parent node
+      // value was sanitized by the onBeforeSetContent pass above, so keep its stored event attributes
       var parserArgs = {
         context: parentNode.nodeName.toLowerCase(),
-        data: details.data
+        data: details.data,
+        stored: true
       };
 
       fragment = parser.parse(value, parserArgs);
@@ -39024,7 +39088,8 @@
 
         // Get the outer/inner HTML depending on if we are in the root and parser and serialize that
         value = parentNode === rootNode ? rootNode.innerHTML : dom.getOuterHTML(parentNode);
-        var root = parser.parse(value);
+        // editor content, so keep its stored event attributes
+        var root = parser.parse(value, { stored: true });
 
         var markerNodes = findMarkerNode(root);
 
