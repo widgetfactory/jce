@@ -1,10 +1,10 @@
 <?php
-
 /**
- * @package     JCE
+ * @package     Jce.Administrator
+ * @subpackage  com_jce
  *
- * @copyright   Copyright (C) 2005 - 2017 Open Source Matters, Inc. All rights reserved.
- * @copyright   Copyright (c) 2022-2026 Ryan Demmer. All rights reserved
+ * @copyright   Copyright (C) 2005 - 2020 Open Source Matters, Inc. All rights reserved.
+ * @copyright   Copyright (c) 2009-2026 Ryan Demmer. All rights reserved
  * @license     GNU General Public License version 2 or later; see LICENSE.txt
  */
 

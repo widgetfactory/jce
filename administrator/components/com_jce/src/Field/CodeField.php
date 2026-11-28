@@ -1,7 +1,7 @@
 <?php
 /**
- * @package     JCE
- * @subpackage  Admin
+ * @package     Jce.Administrator
+ * @subpackage  com_jce
  *
  * @copyright   Copyright (C) 2005 - 2020 Open Source Matters, Inc. All rights reserved.
  * @copyright   Copyright (c) 2009-2026 Ryan Demmer. All rights reserved
