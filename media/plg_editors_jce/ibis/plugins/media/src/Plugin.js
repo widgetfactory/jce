@@ -93,7 +93,9 @@ ibis.PluginManager.add('media', function (ed, url) {
                     var html = elm.getAttribute('data-mce-html');
 
                     if (html) {
-                        var tmp = ed.dom.create(elm.nodeName, {}, unescape(html));
+                        // parse in an inert document so nothing in the html loads or runs
+                        var tmp = document.implementation.createHTMLDocument('').createElement(elm.nodeName);
+                        tmp.innerHTML = unescape(html);
 
                         each(tmp.childNodes, function (el) {
                             if (el.nodeName == 'SOURCE') {
