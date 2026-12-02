@@ -56,7 +56,7 @@
             var name = attrs[i].name, value = ed.dom.getAttrib(node, name);
 
             // skip internal, eg: _moz_resizing or data-mce-style
-            if (name.charAt(0) === "_" || name.indexOf('-mce-') !== -1) {
+            if (ed.dom.isInternalAttribute(name)) {
                 continue;
             }
 
@@ -517,7 +517,7 @@
 				var key = $(elements).eq(0).val(),
 					value = $(elements).eq(1).val();
 
-				if (key) {
+				if (key && !ed.dom.isInternalAttribute(key)) {
 					args[key] = value;
 				}
 			});
