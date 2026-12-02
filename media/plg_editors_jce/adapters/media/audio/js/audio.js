@@ -117,7 +117,7 @@ WfMediaAdapter.add('audio', {
             var key = $(elements).eq(0).val(),
                 value = $(elements).eq(1).val();
 
-            if (key) {
+            if (key && !ibisPopup.editor.dom.isInternalAttribute(key)) {
                 data['audio_' + key] = value;
             }
         });

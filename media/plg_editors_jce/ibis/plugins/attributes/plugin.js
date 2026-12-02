@@ -158,7 +158,7 @@
             }
 
             // skip internal, eg: _moz_resizing or data-mce-style
-            if (name.charAt(0) === "_" || name.indexOf('-mce-') !== -1) {
+            if (ibis.DOM.isInternalAttribute(name)) {
                 continue;
             }
 
@@ -222,7 +222,7 @@
                     var attr = {};
 
                     // skip internal, eg: _moz_resizing or data-mce-style
-                    if (name.charAt(0) === "_" || name.indexOf('-mce-') !== -1) {
+                    if (ed.dom.isInternalAttribute(name)) {
                         return true;
                     }
 
@@ -315,7 +315,7 @@
                             each(data.custom, function (item) {
                                 each(item, function (value, name) {
                                     // internal attributes are only set by the editor, eg: data-mce-object
-                                    if (name.charAt(0) === '_' || name.toLowerCase().indexOf('-mce-') !== -1) {
+                                    if (ed.dom.isInternalAttribute(name)) {
                                         delete item[name];
                                     }
                                 });
