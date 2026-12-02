@@ -90,9 +90,10 @@
 
                 // create iframe
                 // sandboxed without allow-same-origin, so preview content cannot reach the admin page
+                // popups escape the sandbox, as sites that send COOP refuse to load in a sandboxed window
                 iframe = DOM.add(preview, 'iframe', {
                     frameborder: 0,
-                    sandbox: 'allow-scripts allow-popups',
+                    sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox',
                     id: ed.id + '_editor_preview_iframe'
                 });
             }
