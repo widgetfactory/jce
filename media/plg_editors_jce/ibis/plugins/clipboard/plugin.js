@@ -3,7 +3,7 @@
 
     /* eslint-disable */
 
-    var DOM = ibis.DOM, each$1 = ibis.each;
+    var DOM = ibis.DOM; ibis.each;
 
     function openWin(ed, cmd) {
         var title = '', ctrl;
@@ -11,14 +11,8 @@
         var msg = ed.getLang('clipboard.paste_dlg_title', 'Use %s+V on your keyboard to paste text into the window.');
         msg = msg.replace(/%s/g, ibis.isMac ? 'CMD' : 'CTRL');
 
-        if (cmd === "mcePaste") {
-            title = ed.getLang('clipboard.paste_desc');
-            ctrl = '<textarea id="' + ed.id + '_paste_content" dir="ltr" wrap="soft" rows="14"></textarea>';
-
-        } else {
-            title = ed.getLang('clipboard.paste_text_desc');
-            ctrl = '<textarea id="' + ed.id + '_paste_content" dir="ltr" wrap="soft" rows="14"></textarea>';
-        }
+        title = ed.getLang('clipboard.paste_text_desc');
+        ctrl = '<textarea id="' + ed.id + '_paste_content" dir="ltr" wrap="soft" rows="14"></textarea>';
 
         var html = '' +
             '<div class="mceModalRow mceModalStack">' +
@@ -28,98 +22,6 @@
             '   <div class="mceModalControl">' + ctrl + '</div>' +
             '</div>';
 
-        var isInternalContent = false;
-
-        function createEditor(elm) {
-            var pasteEd = new ibis.Editor(elm.id, {
-                plugins: '',
-                language_load: false,
-                forced_root_block: false,
-                verify_html: false,
-                invalid_elements: ed.settings.invalid_elements,
-                base_url: ed.settings.base_url,
-                document_base_url: ed.settings.document_base_url,
-                directionality: ed.settings.directionality,
-                content_css: ed.settings.content_css,
-                allow_event_attributes: ed.settings.allow_event_attributes,
-                object_resizing: false,
-                paste_upload_data_images: true,
-                paste_data_images: false,
-                schema: 'mixed',
-                theme: function () {
-                    var parent = DOM.create('div', {
-                        role: 'application',
-                        id: elm.id + '_parent',
-                        style: 'width:100%'
-                    });
-
-                    var container = DOM.add(parent, 'div', { style: 'width:100%' });
-                    DOM.insertAfter(parent, elm);
-
-                    return {
-                        iframeContainer: container,
-                        editorContainer: parent
-                    };
-                }
-            });
-
-            pasteEd.contentCSS = ed.contentCSS;
-
-            pasteEd.onPreInit.add(function () {
-                var dom = pasteEd.dom;
-                
-                // remove fragment attribute (from InsertContent)
-                this.serializer.addAttributeFilter('data-mce-fragment', function (nodes, name) {
-                    var i = nodes.length;
-
-                    while (i--) {
-                        nodes[i].attr('data-mce-fragment', null);
-                    }
-                });
-
-                pasteEd.onPastePostProcess.add(function (ed, o) {
-                    each$1(dom.select('img[data-mce-upload-marker]', o.node), function (img) {
-                        dom.setAttrib(img, 'src', ibis.util.Env.transparentSrc);
-                        dom.addClass(img, 'mce-object mce-object-img');
-                        dom.setStyles(img, {
-                            width: img.width || '',
-                            height: img.height || ''
-                        });
-                    });
-                });
-
-                pasteEd.onGetContent.add(function (ed, o) {                
-                    var node = dom.create('div', {}, o.content);
-                    
-                    each$1(dom.select('img[data-mce-upload-marker]', node), function (img) {
-                        dom.setAttrib(img, 'src', ibis.util.Env.transparentSrc);
-                        dom.removeClass(img, 'mce-object mce-object-img');
-
-                        dom.setStyles(img, {
-                            width: '',
-                            height: ''
-                        });
-                    });
-
-                    o.content = node.innerHTML;
-                });
-            });
-
-            pasteEd.onInit.add(function () {
-                window.setTimeout(function () {
-                    pasteEd.focus();
-
-                    var tmp = pasteEd.dom.add('br', { 'data-mce-bogus' : '1' });
-
-                    pasteEd.selection.select(tmp);
-                    pasteEd.selection.collapse();
-                    pasteEd.dom.remove(tmp);
-                }, 100);
-            });
-
-            pasteEd.render();
-        }
-
         ed.windowManager.open({
             title: title,
             content: html,
@@ -127,16 +29,9 @@
             open: function () {
                 var inp = DOM.get(ed.id + '_paste_content');
 
-                // create simple editor if pasteHTML
-                if (cmd == "mcePaste") {
-                    createEditor(inp);
-                }
-
                 window.setTimeout(function () {
                     inp.focus();
                 }, 0);
-            },
-            close: function () {
             },
             buttons: [
                 {
@@ -149,22 +44,7 @@
                     onsubmit: function (e) {
                         var inp = DOM.get(ed.id + '_paste_content'), data = {};
 
-                        // cleanup for pasteHTML
-                        if (cmd == "mcePaste") {
-                            var content = ibis.get(inp.id).getContent();
-                            // Remove styles
-                            if (ed.settings.code_allow_style !== true) {
-                                content = content.replace(/<style[^>]*>[\s\S]+?<\/style>/gi, '');
-                            }
-                            // Remove meta (Chrome)
-                            content = content.replace(/<meta([^>]+)>/, '');
-                            // trim and assign
-                            data.content = ibis.trim(content);
-                            // set internal flag
-                            data.internal = isInternalContent;
-                        } else {
-                            data.text = inp.value;
-                        }
+                        data.text = inp.value;
 
                         ed.execCommand('mceInsertClipboardContent', false, data);
                     },
@@ -185,14 +65,28 @@
      * other free or open source software licenses.
      */
 
-
-    var each = ibis.each;
-
     ibis.PluginManager.add('clipboard', function (ed, url) {
         var pasteText = ed.getParam('clipboard_paste_text', 1);
         var pasteHtml = ed.getParam('clipboard_paste_html', 1);
 
+        // plain text paste mode, forced on if paste html is disabled
+        var plainTextMode = ed.settings.paste_plain_text === true;
+
+        function setPlainTextMode(state) {
+            // can't switch off if paste html is disabled
+            if (!pasteHtml) {
+                state = true;
+            }
+
+            plainTextMode = !!state;
+            ed.settings.paste_plain_text = plainTextMode;
+
+            ed.controlManager.setActive('pastetext', plainTextMode);
+        }
+
         ed.onInit.add(function () {
+            setPlainTextMode(plainTextMode);
+
             if (ed.plugins.contextmenu) {
                 ed.plugins.contextmenu.onContextMenu.add(function (th, m, e) {
                     var c = ed.selection.isCollapsed();
@@ -229,9 +123,9 @@
                             title: 'clipboard.paste_text_desc',
                             icon: 'pastetext',
                             onclick: function () {
-                                ed.execCommand('mcePasteText', true);
+                                ed.execCommand('mceTogglePlainTextPaste');
                             }
-                        });
+                        }).setSelected(plainTextMode);
                     }
                 });
 
@@ -240,18 +134,165 @@
 
         var FakeClipboard = ibis.clipboard.FakeClipboard;
 
+        // marks content copied from an editor
+        var internalMark = /<!--\s*x-ibis\/html\s*-->/;
+
+        function pasteAlert() {
+            var msg = ed.getLang('clipboard.paste_no_support', 'The clipboard could not be read. Please use %s+V on your keyboard to paste.');
+
+            msg = msg.replace(/%s/g, ibis.isMac ? 'CMD' : 'CTRL');
+
+            // remind the user that plain text mode is on
+            if (plainTextMode) {
+                msg += ' ' + ed.getLang('clipboard.paste_text_mode_on', 'Plain text mode is on.');
+            }
+
+            ed.windowManager.alert(msg);
+        }
+
+        // run the browser paste command, the return value is unreliable so check the command state as TinyMCE does
+        function nativePaste() {
+            var doc = ed.getDoc();
+
+            ed.focus();
+
+            try {
+                doc.execCommand('Paste', false, null);
+
+                return doc.queryCommandSupported('paste') && doc.queryCommandEnabled('paste');
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // a clipboard read is waiting for the browser
+        var reading = false;
+
+        function getItemText(item, type) {
+            if (item.types.indexOf(type) === -1) {
+                return Promise.resolve('');
+            }
+
+            return item.getType(type).then(function (blob) {
+                return blob.text();
+            });
+        }
+
+        // read html and text with the async Clipboard API
+        function readClipboard() {
+            var clipboard = navigator.clipboard;
+
+            if (clipboard.read) {
+                // unsanitized keeps Word markup for the paste filters (Chrome 122+, ignored elsewhere)
+                return clipboard.read({ unsanitized: ['text/html'] }).then(function (items) {
+                    var item = items[0];
+
+                    if (!item) {
+                        return {};
+                    }
+
+                    return Promise.all([getItemText(item, 'text/html'), getItemText(item, 'text/plain')]).then(function (values) {
+                        return { html: values[0], text: values[1] };
+                    });
+                });
+            }
+
+            return clipboard.readText().then(function (text) {
+                return { text: text };
+            });
+        }
+
+        function insertClipboardData(data) {
+            var html = data.html || '', text = data.text || '';
+
+            if (!html && !text) {
+                return false;
+            }
+
+            ed.focus();
+
+            if (!html) {
+                ed.execCommand('mceInsertClipboardContent', false, { text: text });
+                return true;
+            }
+
+            var internal = internalMark.test(html), args = {
+                content: html.replace(internalMark, ''),
+                internal: internal
+            };
+
+            // use the clipboard text in plain text mode, as with a keyboard paste
+            if (plainTextMode && !internal && text) {
+                args.text = text;
+            }
+
+            ed.execCommand('mceInsertClipboardContent', false, args);
+
+            return true;
+        }
+
         // Add commands
-        each(['mcePasteText', 'mcePaste'], function (cmd) {
-            ed.addCommand(cmd, function (ui) {
-                // use fake clipboard if data is available and the paste action is from a button
-                if (ui && FakeClipboard.hasData()) {
-                    ed.execCommand('mcePasteFakeClipboard', false, { isPlainText: cmd === 'mcePasteText' });
+        ed.addCommand('mcePaste', function (ui) {
+            // use fake clipboard if data is available and the paste action is from a button
+            if (ui && FakeClipboard.hasData()) {
+                ed.execCommand('mcePasteFakeClipboard', false, { isPlainText: plainTextMode });
+                return;
+            }
+
+            // native paste, eg: Firefox shows a Paste prompt then fires a paste event that the editor handles
+            if (nativePaste()) {
+                return;
+            }
+
+            var clipboard = navigator.clipboard;
+
+            // otherwise use the async Clipboard API, eg: Chrome, with the keyboard as the fallback
+            if (clipboard && (clipboard.read || clipboard.readText)) {
+                // ignore repeat clicks while the browser is still asking
+                if (reading) {
                     return;
                 }
 
-                // clipboard.read() unavailable or no clipboard API — open the dialog.
-                return openWin(ed, cmd);
-            });
+                reading = true;
+
+                readClipboard().then(function (data) {
+                    reading = false;
+
+                    try {
+                        if (!insertClipboardData(data)) {
+                            pasteAlert();
+                        }
+                    } catch (e) {
+                        // the content was read, so report the insert error instead of the alert
+                        window.console && console.error(e);
+                    }
+                }, function () {
+                    reading = false;
+                    pasteAlert();
+                });
+
+                return;
+            }
+
+            pasteAlert();
+        });
+
+        ed.addCommand('mcePasteText', function (ui) {
+            // use fake clipboard if data is available and the paste action is from a button
+            if (ui && FakeClipboard.hasData()) {
+                ed.execCommand('mcePasteFakeClipboard', false, { isPlainText: true });
+                return;
+            }
+
+            return openWin(ed);
+        });
+
+        ed.addCommand('mceTogglePlainTextPaste', function () {
+            setPlainTextMode(!plainTextMode);
+        });
+
+        ed.addQueryStateHandler('mceTogglePlainTextPaste', function () {
+            return plainTextMode;
         });
 
         // Add buttons
@@ -266,8 +307,15 @@
         if (pasteText) {
             ed.addButton('pastetext', {
                 title: 'clipboard.paste_text_desc',
-                cmd: 'mcePasteText',
-                ui: true
+                onclick: function (e) {
+                    // Ctrl / Cmd + click opens the paste text dialog
+                    if (e && (e.ctrlKey || e.metaKey)) {
+                        ed.execCommand('mcePasteText', true);
+                        return;
+                    }
+
+                    ed.execCommand('mceTogglePlainTextPaste');
+                }
             });
         }
 
