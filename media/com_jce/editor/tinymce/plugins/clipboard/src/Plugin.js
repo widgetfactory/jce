@@ -11,8 +11,6 @@
 
 import * as Dialog from './Dialog.js';
 
-var each = tinymce.each;
-
 tinymce.PluginManager.add('clipboard', function (ed, url) {
     var pasteText = ed.getParam('clipboard_paste_text', 1);
     var pasteHtml = ed.getParam('clipboard_paste_html', 1);
@@ -63,21 +61,142 @@ tinymce.PluginManager.add('clipboard', function (ed, url) {
 
     var FakeClipboard = tinymce.clipboard.FakeClipboard;
 
+    // marks content copied from an editor
+    var internalMark = /<!--\s*x-tinymce\/html\s*-->/;
+
+    function pasteAlert() {
+        var msg = ed.getLang('clipboard.paste_no_support', 'The clipboard could not be read. Please use %s+V on your keyboard to paste.');
+
+        ed.windowManager.alert(msg.replace(/%s/g, tinymce.isMac ? 'CMD' : 'CTRL'));
+    }
+
+    // run the browser paste command, the return value is unreliable so check the command state as TinyMCE does
+    function nativePaste() {
+        var doc = ed.getDoc();
+
+        ed.focus();
+
+        try {
+            doc.execCommand('Paste', false, null);
+
+            return doc.queryCommandSupported('paste') && doc.queryCommandEnabled('paste');
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // a clipboard read is waiting for the browser
+    var reading = false;
+
+    function getItemText(item, type) {
+        if (item.types.indexOf(type) === -1) {
+            return Promise.resolve('');
+        }
+
+        return item.getType(type).then(function (blob) {
+            return blob.text();
+        });
+    }
+
+    // read html and text with the async Clipboard API
+    function readClipboard() {
+        var clipboard = navigator.clipboard;
+
+        if (clipboard.read) {
+            // unsanitized keeps Word markup for the paste filters (Chrome 122+, ignored elsewhere)
+            return clipboard.read({ unsanitized: ['text/html'] }).then(function (items) {
+                var item = items[0];
+
+                if (!item) {
+                    return {};
+                }
+
+                return Promise.all([getItemText(item, 'text/html'), getItemText(item, 'text/plain')]).then(function (values) {
+                    return { html: values[0], text: values[1] };
+                });
+            });
+        }
+
+        return clipboard.readText().then(function (text) {
+            return { text: text };
+        });
+    }
+
+    function insertClipboardData(data) {
+        var html = data.html || '', text = data.text || '';
+
+        if (!html && !text) {
+            return false;
+        }
+
+        ed.focus();
+
+        if (html) {
+            ed.execCommand('mceInsertClipboardContent', false, {
+                content: html.replace(internalMark, ''),
+                internal: internalMark.test(html)
+            });
+        } else {
+            ed.execCommand('mceInsertClipboardContent', false, { text: text });
+        }
+
+        return true;
+    }
+
     // Add commands
-    each(['mcePasteText', 'mcePaste'], function (cmd) {
-        ed.addCommand(cmd, function (ui) {
-            console.log(ui, FakeClipboard.hasData());
+    ed.addCommand('mcePaste', function (ui) {
+        // use fake clipboard if data is available and the paste action is from a button
+        if (ui && FakeClipboard.hasData()) {
+            ed.execCommand('mcePasteFakeClipboard', false, { isPlainText: false });
+            return;
+        }
 
+        // native paste, eg: Firefox shows a Paste prompt then fires a paste event that the editor handles
+        if (nativePaste()) {
+            return;
+        }
 
-            // use fake clipboard if data is available and the paste action is from a button
-            if (ui && FakeClipboard.hasData()) {
-                ed.execCommand('mcePasteFakeClipboard', false, { isPlainText: cmd === 'mcePasteText' });
+        var clipboard = navigator.clipboard;
+
+        // otherwise use the async Clipboard API, eg: Chrome, with the keyboard as the fallback
+        if (clipboard && (clipboard.read || clipboard.readText)) {
+            // ignore repeat clicks while the browser is still asking
+            if (reading) {
                 return;
             }
 
-            // clipboard.read() unavailable or no clipboard API — open the dialog.
-            return Dialog.openWin(ed, cmd);
-        });
+            reading = true;
+
+            readClipboard().then(function (data) {
+                reading = false;
+
+                try {
+                    if (!insertClipboardData(data)) {
+                        pasteAlert();
+                    }
+                } catch (e) {
+                    // the content was read, so report the insert error instead of the alert
+                    window.console && console.error(e);
+                }
+            }, function () {
+                reading = false;
+                pasteAlert();
+            });
+
+            return;
+        }
+
+        pasteAlert();
+    });
+
+    ed.addCommand('mcePasteText', function (ui) {
+        // use fake clipboard if data is available and the paste action is from a button
+        if (ui && FakeClipboard.hasData()) {
+            ed.execCommand('mcePasteFakeClipboard', false, { isPlainText: true });
+            return;
+        }
+
+        return Dialog.openWin(ed, 'mcePasteText');
     });
 
     // Add buttons
