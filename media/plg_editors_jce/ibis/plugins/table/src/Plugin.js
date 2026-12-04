@@ -10,6 +10,7 @@
 import { TableGrid, getSpanVal } from './TableGrid.js';
 import { mergeTableCells, insertTableHtml } from './TableUtils.js';
 import { showTableDialog, showRowDialog, showCellDialog } from './Dialogs.js';
+import { ResizeBars } from './ResizeBars.js';
 
 var DOM = ibis.DOM,
     Event = ibis.dom.Event,
@@ -19,7 +20,11 @@ var DOM = ibis.DOM,
     Delay = ibis.util.Delay;
 
 ibis.PluginManager.add('table', function (ed, url) {
-    var winMan, clipboardRows, hasCellSelection = true; // Might be selected cells on reload
+    var winMan, clipboardRows, resizeBars, hasCellSelection = true; // Might be selected cells on reload
+
+    if (ed.settings.object_resizing !== false && ed.settings.table_resize_bars !== false) {
+        resizeBars = ResizeBars(ed);
+    }
 
     // Register buttons
     ed.addButton('table', 'table.desc', 'mceInsertTable', true);
@@ -397,7 +402,7 @@ ibis.PluginManager.add('table', function (ed, url) {
                 var sel, target = e.target,
                     currentCell;
 
-                if (resizing || dragging) {
+                if (resizing || dragging || (resizeBars && resizeBars.isDragging())) {
                     return;
                 }
 
@@ -431,6 +436,10 @@ ibis.PluginManager.add('table', function (ed, url) {
 
                         tableGrid.setEndCell(currentCell);
                         hasCellSelection = true;
+
+                        if (resizeBars) {
+                            resizeBars.clearBars();
+                        }
 
                         // Remove current selection
                         sel = ed.selection.getSel();
@@ -1199,6 +1208,10 @@ ibis.PluginManager.add('table', function (ed, url) {
             var grid = createTableGrid();
 
             if (grid) {
+                if (resizeBars) {
+                    resizeBars.clearBars();
+                }
+
                 func(grid);
                 ed.execCommand('mceRepaint');
                 cleanup();

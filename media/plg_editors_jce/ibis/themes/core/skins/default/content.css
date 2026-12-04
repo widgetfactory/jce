@@ -92,6 +92,14 @@ body {
   position: absolute;
   z-index: 10001;
 }
+.mceContentBody .mce-resize-bar {
+  z-index: 10000;
+}
+.mceContentBody .mce-resize-bar-dragging {
+  background-color: #1e88e5;
+  background-color: var(--mce-control-selection);
+  opacity: 0.25;
+}
 .mceContentBody img::selection {
   background-color: #b4d4ff;
 }
