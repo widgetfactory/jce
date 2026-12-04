@@ -7,6 +7,7 @@
     --wfe-bg-active: #e6e6e6;
     --wfe-bg-hover: #e6e6e6;
     --wfe-border-color: #ddd;
+    --wfe-border-color-active: #8a8a8a;
     --wfe-color: rgba(0, 0, 0, 0.87);
     --wfe-color-light: #fff;
     --wfe-modal-bg: #fff;
@@ -124,12 +125,12 @@
     .mceSplitButtonActive {
         .mceText,
         .mceOpen {
-            border-color: var(--wfe-border-color);
+            border-color: var(--wfe-border-color-active);
             background-color: var(--wfe-bg-active);
         }
 
         .mceOpen {
-            border-left: 1px solid var(--wfe-border-color);
+            border-left: 1px solid var(--wfe-border-color-active);
         }
     }
 
@@ -180,11 +181,16 @@
         }
     }
 
+    // active wins over hover / focus so a toggled button stays visible
     .mceButtonActive,
     .mceButtonSelected,
     .mcePanelButtonActive {
-        background-color: var(--wfe-bg-active);
-        border-color: var(--wfe-border-color);
+        &,
+        &:hover,
+        &:focus {
+            background-color: var(--wfe-bg-active);
+            border-color: var(--wfe-border-color-active);
+        }
     }
 
     .mceButtonDialog::before {

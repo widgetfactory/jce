@@ -812,6 +812,7 @@
   --wfe-bg-active: #e6e6e6;
   --wfe-bg-hover: #e6e6e6;
   --wfe-border-color: #ddd;
+  --wfe-border-color-active: #8a8a8a;
   --wfe-color: rgba(0, 0, 0, 0.87);
   --wfe-color-light: #fff;
   --wfe-modal-bg: #fff;
@@ -908,11 +909,11 @@
 }
 .mceModernSkin .mceSplitButtonActive .mceText,
 .mceModernSkin .mceSplitButtonActive .mceOpen {
-  border-color: var(--wfe-border-color);
+  border-color: var(--wfe-border-color-active);
   background-color: var(--wfe-bg-active);
 }
 .mceModernSkin .mceSplitButtonActive .mceOpen {
-  border-left: 1px solid var(--wfe-border-color);
+  border-left: 1px solid var(--wfe-border-color-active);
 }
 .mceModernSkin .mceListBox .mceText {
   border-color: var(--wfe-border-color) transparent var(--wfe-border-color) var(--wfe-border-color);
@@ -952,9 +953,15 @@
 }
 .mceModernSkin .mceButtonActive,
 .mceModernSkin .mceButtonSelected,
-.mceModernSkin .mcePanelButtonActive {
+.mceModernSkin .mcePanelButtonActive,
+.mceModernSkin .mceButtonActive:hover,
+.mceModernSkin .mceButtonSelected:hover,
+.mceModernSkin .mcePanelButtonActive:hover,
+.mceModernSkin .mceButtonActive:focus,
+.mceModernSkin .mceButtonSelected:focus,
+.mceModernSkin .mcePanelButtonActive:focus {
   background-color: var(--wfe-bg-active);
-  border-color: var(--wfe-border-color);
+  border-color: var(--wfe-border-color-active);
 }
 .mceModernSkin .mceButtonDialog::before {
   top: -6px;

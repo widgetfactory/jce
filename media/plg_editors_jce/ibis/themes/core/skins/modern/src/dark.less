@@ -12,6 +12,7 @@
     --wfe-bg-active: rgba(255, 255, 255, 0.2);
     --wfe-bg-hover: rgba(255, 255, 255, 0.1);
     --wfe-border-color: #444;
+    --wfe-border-color-active: rgba(255, 255, 255, 0.45);
     --wfe-color: #dee2e6;
     --wfe-color-light: #fff;
     --wfe-modal-bg: #212529;
@@ -454,6 +455,25 @@
             .mceModalFooter {
                 background-color: var(--wfe-modal-bg);
             }
+        }
+    }
+
+    // active wins over hover / focus so a toggled button stays visible
+    .mceButtonActive,
+    .mceButtonSelected,
+    .mcePanelButtonActive {
+        &,
+        &:hover,
+        &:focus {
+            background-color: var(--wfe-bg-active);
+            border-color: var(--wfe-border-color-active);
+        }
+    }
+
+    .mceSplitButtonActive {
+        .mceText,
+        .mceOpen {
+            border-color: var(--wfe-border-color-active);
         }
     }
 }

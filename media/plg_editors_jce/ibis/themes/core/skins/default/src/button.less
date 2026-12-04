@@ -35,10 +35,15 @@
         }
     }
 
+    // active wins over hover / focus so a toggled button stays visible
     .mceButtonActive,
     .mceButtonSelected {
-        border-color: #ccc;
-        background-color: #ddd;
+        &,
+        &:hover,
+        &:focus {
+            border-color: #8a8a8a;
+            background-color: #d4d4d4;
+        }
     }
 
     .mceButtonDisabled .mceIcon,
