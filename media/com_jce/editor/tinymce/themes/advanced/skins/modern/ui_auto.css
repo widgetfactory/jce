@@ -3,6 +3,7 @@
   --wfe-bg-active: rgba(255, 255, 255, 0.2);
   --wfe-bg-hover: rgba(255, 255, 255, 0.1);
   --wfe-border-color: #444;
+  --wfe-border-color-active: rgba(255, 255, 255, 0.45);
   --wfe-color: #dee2e6;
   --wfe-color-light: #fff;
   --wfe-modal-bg: #212529;
@@ -66,9 +67,19 @@
 }
 :where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceButtonActive,
 :where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceButtonSelected,
-:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mcePanelButtonActive {
-  border-color: var(--wfe-border-color);
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mcePanelButtonActive,
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceButtonActive:hover,
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceButtonSelected:hover,
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mcePanelButtonActive:hover,
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceButtonActive:focus,
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceButtonSelected:focus,
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mcePanelButtonActive:focus {
+  border-color: var(--wfe-border-color-active);
   background-color: var(--wfe-bg-active);
+}
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceSplitButtonActive .mceText,
+:where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceSplitButtonActive .mceOpen {
+  border-color: var(--wfe-border-color-active);
 }
 :where(:root[data-bs-theme="dark"]) .mceModernSkinAuto .mceSplitButton .mceAction {
   color: var(--wfe-color);
@@ -325,6 +336,7 @@
     --wfe-bg-active: rgba(255, 255, 255, 0.2);
     --wfe-bg-hover: rgba(255, 255, 255, 0.1);
     --wfe-border-color: #444;
+    --wfe-border-color-active: rgba(255, 255, 255, 0.45);
     --wfe-color: #dee2e6;
     --wfe-color-light: #fff;
     --wfe-modal-bg: #212529;
@@ -388,9 +400,19 @@
   }
   :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceButtonActive,
   :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceButtonSelected,
-  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mcePanelButtonActive {
-    border-color: var(--wfe-border-color);
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mcePanelButtonActive,
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceButtonActive:hover,
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceButtonSelected:hover,
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mcePanelButtonActive:hover,
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceButtonActive:focus,
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceButtonSelected:focus,
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mcePanelButtonActive:focus {
+    border-color: var(--wfe-border-color-active);
     background-color: var(--wfe-bg-active);
+  }
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceSplitButtonActive .mceText,
+  :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceSplitButtonActive .mceOpen {
+    border-color: var(--wfe-border-color-active);
   }
   :where(:root:not([data-bs-theme="light"]):not([data-bs-theme="dark"])) .mceModernSkinAuto .mceSplitButton .mceAction {
     color: var(--wfe-color);

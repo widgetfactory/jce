@@ -855,10 +855,15 @@ textarea::placeholder {
     outline: none;
 }
 
+/* active wins over hover / focus so a toggled button stays visible */
 .mceDefaultSkin .mceButtonActive,
-.mceDefaultSkin .mceButtonSelected {
-    border: 1px solid #ccc;
-    background-color: #ddd;
+.mceDefaultSkin .mceButtonSelected,
+.mceDefaultSkin .mceButtonActive:hover,
+.mceDefaultSkin .mceButtonSelected:hover,
+.mceDefaultSkin .mceButtonActive:focus,
+.mceDefaultSkin .mceButtonSelected:focus {
+    border: 1px solid #8a8a8a;
+    background-color: #d4d4d4;
 }
 
 .mceDefaultSkin .mceButtonDisabled .mceIcon {
@@ -1300,14 +1305,14 @@ select.mceNativeListBox {
 }
 
 .mceDefaultSkin .mceSplitButtonActive .mceText {
-    border-color: #ccc;
-    background-color: #ddd;
+    border-color: #8a8a8a;
+    background-color: #d4d4d4;
 }
 
 .mceDefaultSkin .mceSplitButtonActive .mceOpen {
     border-left: 0;
-    border-color: #ccc;
-    background-color: #ddd;
+    border-color: #8a8a8a;
+    background-color: #d4d4d4;
 }
 
 .mceDefaultSkin .mceSplitButtonSelected::after {

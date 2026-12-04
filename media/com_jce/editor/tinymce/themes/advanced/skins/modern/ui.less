@@ -110,12 +110,12 @@
     .mceSplitButton:focus .mceOpen,
     .mceSplitButtonActive .mceText,
     .mceSplitButtonActive .mceOpen {
-        border-color: #ccc;
+        border-color: #8a8a8a;
         background-color: #e6e6e6;
     }
 
     .mceSplitButtonActive .mceOpen {
-        border-left: 1px solid #ccc;
+        border-left: 1px solid #8a8a8a;
     }
 
     .mceListBox .mceText {
@@ -144,11 +144,16 @@
         }
     }
 
+    // active wins over hover / focus so a toggled button stays visible
     .mceButtonActive,
     .mceButtonSelected,
     .mcePanelButtonActive {
-        background-color: #e6e6e6;
-        border-color: #ddd;
+        &,
+        &:hover,
+        &:focus {
+            background-color: #e6e6e6;
+            border-color: #8a8a8a;
+        }
     }
 
     .mceButtonDialog::before {
