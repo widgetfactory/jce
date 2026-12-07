@@ -1,6 +1,23 @@
 import Init from "../Init";
 import Content from "../Content";
 
+function keepsOrigin (url, converted, documentBaseURI) {
+    try {
+        const base = new ibis.util.URL(documentBaseURI.getURI());
+
+        if (base.protocol !== 'http:' && base.protocol !== 'https:') {
+            return true;
+        }
+
+        const origin = new tinymce.util.URL(url, base).origin;
+
+        return origin === base.origin && new URL(converted, base).origin === origin;
+
+    } catch {
+        return true;
+    }
+};
+
 function convertURL(url, elm, save, name) {
     var ed = tinymce.EditorManager.activeEditor,
         s = tinymce.settings,
@@ -21,13 +38,11 @@ function convertURL(url, elm, save, name) {
 
     // mixed urls allows absolute and relative urls based on user input
     if (!s.mixed_urls) {
-        // Convert to relative
-        if (s.relative_urls) {
-            return ed.documentBaseURI.toRelative(url);
-        }
+        const converted = s.relative_urls
+            ? ed.documentBaseURI.toRelative(url)
+            : ed.documentBaseURI.toAbsolute(url, settings.remove_script_host);
 
-        // Convert to absolute
-        url = ed.documentBaseURI.toAbsolute(url, s.remove_script_host);
+        url = keepsOrigin(url, converted, ed.documentBaseURI) ? converted : url;
     }
 
     if (s.protocol_relative) {

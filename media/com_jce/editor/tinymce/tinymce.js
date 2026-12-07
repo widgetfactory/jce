@@ -1922,7 +1922,7 @@
 
       uri = decodeURIComponent(uri).split(',');
 
-      matches = /data:([^;]+)/.exec(uri[0]);
+      matches = /^data:([^;]+)/.exec(uri[0]);
       if (matches) {
         type = matches[1];
       }
@@ -5491,7 +5491,7 @@
 
     uri = decodeURIComponent(uri).split(',');
 
-    matches = /data:([^;]+)/.exec(uri[0]);
+    matches = /^data:([^;]+)/.exec(uri[0]);
     if (matches) {
       type = matches[1];
     }
@@ -15907,6 +15907,19 @@
             self.setAttrib(e, n, v);
           });
         });
+      },
+
+      /**
+       * Returns true if the attribute name is reserved for the editor, eg: data-mce-object or _moz_resizing.
+       *
+       * @method isInternalAttribute
+       * @param {String} name Attribute name.
+       * @return {Boolean} True if the name is internal.
+       */
+      isInternalAttribute: function (name) {
+        name = String(name || '').trim().toLowerCase();
+
+        return name.charAt(0) === '_' || name.indexOf('-mce-') !== -1;
       },
 
       /**
@@ -37429,15 +37442,31 @@
           return url;
         }
 
-        // Convert to relative
-        if (settings.relative_urls) {
-          return self.documentBaseURI.toRelative(url);
-        }
+        // TINYMCE-15348: URI can parse a URL differently than the browser, e.g. it reads `example.com` as the host of `https://youtube.com\@example.com/`
+        // and keeps `\` and repeated `/` in paths, so a converted URL like `//attacker.invalid/x` or `/\attacker.invalid/x` can resolve to another origin.
+        // So the browser decides whether the converted URL still points to the same origin as the original.
+        const keepsOrigin = function (url, converted, documentBaseURI) {
+          try {
+            const base = new URL(documentBaseURI.getURI());
 
-        // Convert to absolute
-        url = self.documentBaseURI.toAbsolute(url, settings.remove_script_host);
+            if (base.protocol !== 'http:' && base.protocol !== 'https:') {
+              return true;
+            }
 
-        return url;
+            const origin = new URL(url, base).origin;
+
+            return origin === base.origin && new URL(converted, base).origin === origin;
+
+          } catch {
+            return true;
+          }
+        };
+
+        const converted = settings.relative_urls
+          ? self.documentBaseURI.toRelative(url)
+          : self.documentBaseURI.toAbsolute(url, settings.remove_script_host);
+
+        return keepsOrigin(url, converted, self.documentBaseURI) ? converted : url;
       },
 
       /**
