@@ -7,6 +7,26 @@ import Init from '../Init';
 import Content from '../Content';
 import Toggle from '../ui/Toggle';
 
+// TINYMCE-15348: URI can parse a URL differently than the browser, e.g. it reads `example.com` as the host of `https://youtube.com\@example.com/`
+// and keeps `\` and repeated `/` in paths, so a converted URL like `//attacker.invalid/x` or `/\attacker.invalid/x` can resolve to another origin.
+// So the browser decides whether the converted URL still points to the same origin as the original.
+function keepsOrigin (url, converted, documentBaseURI) {
+    try {
+        const base = new ibis.util.URL(documentBaseURI.getURI());
+
+        if (base.protocol !== 'http:' && base.protocol !== 'https:') {
+            return true;
+        }
+
+        const origin = new URL(url, base).origin;
+
+        return origin === base.origin && new URL(converted, base).origin === origin;
+
+    } catch {
+        return true;
+    }
+};
+
 /**
  * Convert URLs to relative or absolute based on editor settings
  * @param {string} url URL to convert
@@ -38,15 +58,14 @@ function convertURL(url, elm) {
     }
 
     if (!settings.mixed_urls) {
-        if (settings.relative_urls) {
-            if (url.indexOf(base) === 0) {
-                return ed.documentBaseURI.toRelative(url);
-            }
+        const converted = settings.relative_urls
+            ? ed.documentBaseURI.toRelative(url)
+            : ed.documentBaseURI.toAbsolute(url, settings.remove_script_host);
 
-            return url;
-        }
+        url = keepsOrigin(url, converted, ed.documentBaseURI) ? converted : url;
 
-        url = ed.documentBaseURI.toAbsolute(url, settings.remove_script_host);
+        // remove multiple slashes in the path only, leave query and fragment alone
+        url = url.replace(/^[^?#]+/, (path) => path.replace(/\/{3,}/g, '/'));
     }
 
     if (settings.protocol_relative) {

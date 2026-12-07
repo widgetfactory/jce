@@ -798,6 +798,17 @@
             if (style) {
                 node.attr('style', editor.dom.serializeStyle(editor.dom.parseStyle(style), node.name) || null);
             }
+
+            if (node.name === 'iframe') {
+                // nested iframes must pass the same allowlist as top-level ones
+                if (validateIframe(editor, node) === false) {
+                    node.remove();
+
+                    return;
+                }
+
+                updateSandbox(editor, node);
+            }
         });
 
         return new Serializer(sanitizeSettings, sanitizeSchema).serialize(frag);
