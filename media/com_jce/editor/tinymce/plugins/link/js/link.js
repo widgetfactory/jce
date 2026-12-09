@@ -259,16 +259,6 @@
                 // select the anchor node so it is updated correctly
                 se.select(anchorElm);
 
-                // reset node in IE if the link is the first element
-                if (tinymce.isIE) {
-                    var start = se.getStart(),
-                        end = se.getEnd();
-
-                    if (start === end && start.nodeName === "A") {
-                        anchorElm = start;
-                    }
-                }
-
                 // allow editing of File Manager text
                 if (api.hasFileSpan(anchorElm)) {
                     state = true;

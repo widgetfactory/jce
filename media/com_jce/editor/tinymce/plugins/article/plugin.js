@@ -9,7 +9,6 @@
  */
 (function () {
     var DOM = tinymce.DOM,
-        each = tinymce.each,
         VK = tinymce.VK,
         BACKSPACE = VK.BACKSPACE,
         DELETE = VK.DELETE;
@@ -95,18 +94,6 @@
             }
         });
 
-        function _cancelResize() {
-            each(ed.dom.select('hr.mce-item-pagebreak, hr.mce-item-readmore'), function (n) {
-                n.onresizestart = function () {
-                    return false;
-                };
-
-                n.onbeforeeditfocus = function () {
-                    return false;
-                };
-            });
-        }
-
         ed.onBeforeSetContent.add(function (ed, o) {
             o.content = o.content.replace(/<hr(.*?) alt="([^"]+)"([^>]*?)>/gi, '<hr$1 data-alt="$2"$3>');
         });
@@ -114,18 +101,6 @@
         ed.onPostProcess.add(function (ed, o) {
             if (o.get) {
                 o.content = o.content.replace(/<hr(.*?)data-alt="([^"]+)"([^>]*?)>/gi, '<hr$1alt="$2"$3>');
-            }
-        });
-
-        ed.onSetContent.add(function () {
-            if (tinymce.isIE) {
-                _cancelResize();
-            }
-        });
-
-        ed.onGetContent.add(function () {
-            if (tinymce.isIE) {
-                _cancelResize();
             }
         });
 

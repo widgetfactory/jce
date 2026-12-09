@@ -195,9 +195,7 @@
             if (formatNode) {
                 cell.appendChild(formatNode);
             } else {
-                if (!tinymce.isIE || tinymce.isIE11) {
-                    cell.innerHTML = '<br data-mce-bogus="1" />';
-                }
+                cell.innerHTML = '<br data-mce-bogus="1" />';
             }
 
             return cell;
@@ -2068,25 +2066,6 @@
                     return node && node.nodeName == 'CAPTION' && node.parentNode.nodeName == 'TABLE';
                 };
 
-                var restoreCaretPlaceholder = function (node, insertCaret) {
-                    var rng = ed.selection.getRng();
-                    var caretNode = node.ownerDocument.createTextNode('\u00a0');
-
-                    // we could always append it, but caretNode somehow gets appended before caret,
-                    // rather then after it, effectively preventing backspace deletion
-                    if (rng.startOffset) {
-                        node.insertBefore(caretNode, node.firstChild);
-                    } else {
-                        node.appendChild(caretNode);
-                    }
-
-                    if (insertCaret) {
-                        // put the caret into the placeholder
-                        ed.selection.select(caretNode, true);
-                        ed.selection.collapse(true);
-                    }
-                };
-
                 var deleteBtnPressed = function (e) {
                     return (e.keyCode == VK.DELETE || e.keyCode == VK.BACKSPACE) && !e.isDefaultPrevented();
                 };
@@ -2102,12 +2081,6 @@
                 var getSingleChr = function (node) {
                     var childNode = getSingleChildNode(node);
                     return isTextNode(childNode) && childNode.data.length === 1 ? childNode.data : null;
-                };
-
-                var hasNoCaretPlaceholder = function (node) {
-                    var childNode = getSingleChildNode(node);
-                    var chr = getSingleChr(node);
-                    return childNode && !isTextNode(childNode) || chr && !isNBSP(chr);
                 };
 
                 var isEmptyNode = function (node) {
@@ -2127,27 +2100,6 @@
 
                     if (!isTableCaptionNode(container)) {
                         return;
-                    }
-
-                    // in IE caption collapses if caret placeholder is deleted (and it is very much possible)
-                    if (tinymce.isIE) {
-                        if (!ed.selection.isCollapsed()) {
-                            // if the whole contents are selected, caret placeholder will be deleted too
-                            // and we take over delete operation here to restore it if this happens
-                            ed.undoManager.add();
-
-                            ed.execCommand('Delete');
-                            if (isEmptyNode(container)) {
-                                // caret springs off from the caption (to the first td), we need to bring it back as well
-                                restoreCaretPlaceholder(container, true);
-                            }
-
-                            e.preventDefault();
-                        } else if (hasNoCaretPlaceholder(container)) {
-                            // if caret placeholder got accidentally deleted and caption will collapse
-                            // after this operation, we need to put placeholder back
-                            restoreCaretPlaceholder(container);
-                        }
                     }
 
                     // TODO:
@@ -2175,11 +2127,6 @@
             }
 
             if (tinymce.isGecko) {
-                fixBeforeTableCaretBug();
-                fixTableCaretPos();
-            }
-
-            if (tinymce.isIE > 9 || tinymce.isIE12) {
                 fixBeforeTableCaretBug();
                 fixTableCaretPos();
             }

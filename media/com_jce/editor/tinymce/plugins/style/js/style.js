@@ -605,11 +605,7 @@
             ce.style.height = $('#box_height').val() + (this.isNum($('#box_height').val()) ? $('#box_height_measurement').val() : "");
 
 
-            if (tinymce.isIE) {
-                ce.style.styleFloat = $('#box_float').val();
-            } else {
-                ce.style.cssFloat = $('#box_float').val();
-            }
+            ce.style.cssFloat = $('#box_float').val();
 
             ce.style.clear = $('#box_clear').val();
 
