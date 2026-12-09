@@ -186,9 +186,7 @@ export function TableGrid(table, dom, selection, settings) {
         if (formatNode) {
             cell.appendChild(formatNode);
         } else {
-            if (!ibis.isIE || ibis.isIE11) {
-                cell.innerHTML = '<br data-mce-bogus="1" />';
-            }
+            cell.innerHTML = '<br data-mce-bogus="1" />';
         }
 
         return cell;

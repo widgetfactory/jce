@@ -315,7 +315,6 @@
 
         function markWords(wl) {
             var dom = ed.dom,
-                doc = ed.getDoc(),
                 se = ed.selection,
                 r = se.getRng(true),
                 nl = [],
@@ -332,7 +331,7 @@
 
             // Wrap incorrect words in spans
             each(nl, function (n) {
-                var node, elem, txt, pos, v = n.nodeValue;
+                var elem, v = n.nodeValue;
                 rx.lastIndex = 0;
                 if (rx.test(v)) {
                     // Encode the content
@@ -342,40 +341,7 @@
                         'class': 'mce-item-hidden'
                     });
 
-                    // Following code fixes IE issues by creating text nodes
-                    // using DOM methods instead of innerHTML.
-                    // Bug #3124: <PRE> elements content is broken after spellchecking.
-                    // Bug #1408: Preceding whitespace characters are removed
-                    // @TODO: I'm not sure that both are still issues on IE9.
-                    if (ibis.isIE) {
-                        // Enclose mispelled words with temporal tag
-                        v = v.replace(rx, '$1<mcespell>$2</mcespell>');
-                        // Loop over the content finding mispelled words
-                        while ((pos = v.indexOf('<mcespell>')) != -1) {
-                            // Add text node for the content before the word
-                            txt = v.substring(0, pos);
-                            if (txt.length) {
-                                node = doc.createTextNode(dom.decode(txt));
-                                elem.appendChild(node);
-                            }
-                            v = v.substring(pos + 10);
-                            pos = v.indexOf('</mcespell>');
-                            txt = v.substring(0, pos);
-                            v = v.substring(pos + 11);
-                            // Add span element for the word
-                            elem.appendChild(dom.create('span', {
-                                'class': 'mce-item-hiddenspellword'
-                            }, txt));
-                        }
-                        // Add text node for the rest of the content
-                        if (v.length) {
-                            node = doc.createTextNode(dom.decode(v));
-                            elem.appendChild(node);
-                        }
-                    } else {
-                        // Other browsers preserve whitespace characters on innerHTML usage
-                        elem.innerHTML = v.replace(rx, '$1<span class="mce-item-hiddenspellword">$2</span>');
-                    }
+                    elem.innerHTML = v.replace(rx, '$1<span class="mce-item-hiddenspellword">$2</span>');
 
                     // Finally, replace the node with the container
                     dom.replace(elem, n);

@@ -297,13 +297,6 @@
                 });
 
                 btn.onRenderMenu.add(function (btn, menu) {
-                    menu.onHideMenu.add(function () {
-                        if (self.bookmark) {
-                            editor.selection.moveToBookmark(self.bookmark);
-                            self.bookmark = 0;
-                        }
-                    });
-
                     menu.onShowMenu.add(function () {
                         var dom = editor.dom, list = dom.getParent(editor.selection.getNode(), 'ol,ul'), fmtList;
 
@@ -339,11 +332,6 @@
                         }
 
                         editor.focus();
-
-                        // IE looses it's selection so store it away and restore it later
-                        if (ibis.isIE) {
-                            self.bookmark = editor.selection.getBookmark(1);
-                        }
                     });
 
                     each(self[name], function (item) {

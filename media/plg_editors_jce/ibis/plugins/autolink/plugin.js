@@ -33,11 +33,6 @@
       }
     });
 
-    // Internet Explorer has built-in automatic linking for most cases
-    if (ibis.isIE) {
-      return;
-    }
-
     ed.onKeyPress.add(function (ed, e) {
       if (e.which == 41) {
         return handleEclipse(ed);
