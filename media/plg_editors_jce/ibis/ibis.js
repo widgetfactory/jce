@@ -42,10 +42,6 @@
      * ibis.each([1, 2, 3], function(v, i) {
      *   console.log(i + '=' + v);
      * });
-     *
-     * // Checking for a specific browser
-     * if (ibis.isIE)
-     *   console.log("IE");
      */
     var ibis = {
       /**
@@ -846,7 +842,7 @@
 
   var nav = navigator,
     userAgent = nav.userAgent;
-  var opera, webkit, ie, gecko, mac, iDevice, android, fileApi, phone, tablet, windowsPhone, isTouchEnabled;
+  var opera, webkit, gecko, mac, iDevice, android, fileApi, phone, tablet, windowsPhone, isTouchEnabled;
 
   function matchMediaQuery(query) {
     return "matchMedia" in window ? matchMedia(query).matches : false;
@@ -866,10 +862,7 @@
   opera = window.opera && window.opera.buildNumber;
   android = /Android/.test(userAgent);
   webkit = /WebKit/.test(userAgent);
-  ie = !webkit && !opera && (/MSIE/gi).test(userAgent) && (/Explorer/gi).test(nav.appName);
-  ie = ie && /MSIE (\w+)\./.exec(userAgent)[1];
-  ie = ie && !webkit;
-  gecko = !webkit && !ie && /Gecko/.test(userAgent);
+  gecko = !webkit && /Gecko/.test(userAgent);
   mac = userAgent.indexOf('Mac') != -1;
   iDevice = /(iPad|iPhone)/.test(userAgent) || isIpad();
   fileApi = "FormData" in window && "FileReader" in window && "URL" in window && !!URL.createObjectURL;
@@ -901,13 +894,13 @@
     webkit: webkit,
 
     /**
-     * Constant that is more than zero if the browser is IE.
+     * Internet Explorer is not supported, always false.
      *
      * @property ie
      * @type Boolean
-     * @final
+     * @deprecated
      */
-    ie: ie,
+    ie: false,
 
     /**
      * Constant that is true if the browser is Gecko.
@@ -1029,26 +1022,16 @@
   ibis.isWebKit = webkit;
 
   /**
-   * Constant that is true if the browser is IE.
+   * Internet Explorer and legacy Edge are not supported. These flags are always false
+   * and kept only for backwards compatibility with third-party plugins.
    *
    * @property isIE
    * @type Boolean
-   * @final
+   * @deprecated
    */
-
-  ibis.isIE = ie;
-
-  // IE 11
-  ibis.isIE11 = ie && /Trident\/7.0/.test(userAgent) && /rv:11.0/.test(userAgent);
-
-
-  // IE 12 / Edge
-  ibis.isIE12 = (userAgent.indexOf('Edge/') != -1 && !ie) ? 12 : false;
-
-  // Remove webkit flag
-  if (ibis.isIE12) {
-    ibis.isWebKit = false;
-  }
+  ibis.isIE = false;
+  ibis.isIE11 = false;
+  ibis.isIE12 = false;
 
   /**
    * Constant that is true if the browser is Gecko.
@@ -2472,9 +2455,6 @@
       RangeUtils = ibis.dom.RangeUtils,
       TreeWalker = ibis.dom.TreeWalker;
 
-    var mceInternalUrlPrefix = 'data:text/mce-internal,';
-    var mceInternalDataType = ibis.isIE ? 'Text' : 'URL';
-
     /**
      * Executes a command with a specific state this can be to enable/disable browser editing features.
      */
@@ -2494,77 +2474,6 @@
      */
     function isDefaultPrevented(e) {
       return e.isDefaultPrevented();
-    }
-
-    /**
-     * Sets Text/URL data on the event's dataTransfer object to a special data:text/mce-internal url.
-     * This is to workaround the inability to set custom contentType on IE and Safari.
-     * The editor's selected content is encoded into this url so drag and drop between editors will work.
-     *
-     * @private
-     * @param {DragEvent} e Event object
-     */
-    function setMceInternalContent(e) {
-      var selectionHtml, internalContent;
-
-      if (e.dataTransfer) {
-        if (editor.selection.isCollapsed() && e.target.tagName == 'IMG') {
-          selection.select(e.target);
-        }
-
-        selectionHtml = editor.selection.getContent();
-
-        // Safari/IE doesn't support custom dataTransfer items so we can only use URL and Text
-        if (selectionHtml.length > 0) {
-          internalContent = mceInternalUrlPrefix + escape(editor.id) + ',' + escape(selectionHtml);
-          e.dataTransfer.setData(mceInternalDataType, internalContent);
-        }
-      }
-    }
-
-    /**
-     * Gets content of special data:text/mce-internal url on the event's dataTransfer object.
-     * This is to workaround the inability to set custom contentType on IE and Safari.
-     * The editor's selected content is encoded into this url so drag and drop between editors will work.
-     *
-     * @private
-     * @param {DragEvent} e Event object
-     * @returns {String} mce-internal content
-     */
-    function getMceInternalContent(e) {
-      var internalContent;
-
-      if (e.dataTransfer) {
-        internalContent = e.dataTransfer.getData(mceInternalDataType);
-
-        if (internalContent && internalContent.indexOf(mceInternalUrlPrefix) >= 0) {
-          internalContent = internalContent.substr(mceInternalUrlPrefix.length).split(',');
-
-          return {
-            id: unescape(internalContent[0]),
-            html: unescape(internalContent[1])
-          };
-        }
-      }
-
-      return null;
-    }
-
-    /**
-     * Inserts contents using the paste clipboard command if it's available if it isn't it will fallback
-     * to the core command.
-     *
-     * @private
-     * @param {String} content Content to insert at selection.
-     */
-    function insertClipboardContents(content) {
-      if (editor.queryCommandSupported('mceInsertClipboardContent')) {
-        editor.execCommand('mceInsertClipboardContent', false, {
-          content: content
-        });
-      } else {
-        editor.execCommand('mceInsertContent', false, content);
-      }
     }
 
     /**
@@ -3686,13 +3595,6 @@
           var rng;
 
           if (e.target.nodeName == 'HTML') {
-            // Edge seems to only need focus if we set the range
-            // the caret will become invisible and moved out of the iframe!!
-            if (ibis.isIE12) {
-              editor.getBody().focus();
-              return;
-            }
-
             // Need to store away non collapsed ranges since the focus call will mess that up see #7382
             rng = editor.selection.getRng();
             editor.getBody().focus();
@@ -3717,13 +3619,6 @@
           }
         });
       }
-    }
-
-    /**
-     * Disables the autolinking in IE 9+ this is then re-enabled by the autolink plugin.
-     */
-    function disableAutoUrlDetect() {
-      setEditorCommandState("AutoUrlDetect", false);
     }
 
     /**
@@ -3830,30 +3725,6 @@
         while (i--) {
           if (nodes[i].attr('class') == 'Apple-interchange-newline') {
             nodes[i].remove();
-          }
-        }
-      });
-    }
-
-    /**
-     * IE cannot set custom contentType's on drag events, and also does not properly drag/drop between
-     * editors. This uses a special data:text/mce-internal URL to pass data when drag/drop between editors.
-     */
-    function ieInternalDragAndDrop() {
-      editor.dom.bind('dragstart', function (e) {
-        setMceInternalContent(e);
-      });
-
-      editor.dom.bind('dragstart', function (e) {
-        if (!isDefaultPrevented(e)) {
-          var internalContent = getMceInternalContent(e);
-
-          if (internalContent && internalContent.id != editor.id) {
-            e.preventDefault();
-
-            var rng = RangeUtils.getCaretRangeFromPoint(e.x, e.y, editor.getDoc());
-            selection.setRng(rng);
-            insertClipboardContents(internalContent.html);
           }
         }
       });
@@ -4364,17 +4235,6 @@
       } else {
         selectAll();
       }
-    }
-
-    if (ibis.isIE) {
-      bodyHeight();
-      selectAll();
-      disableAutoUrlDetect();
-      ieInternalDragAndDrop();
-    }
-
-    if (ibis.isIE >= 11) {
-      disableBackspaceIntoATable();
     }
 
     // Gecko
@@ -5696,7 +5556,7 @@
     /**
        * Entity encoder class.
        *
-       * @class ibis.html.SaxParser
+       * @class ibis.html.Entities
        * @static
        * @version 3.4
        */
@@ -7396,694 +7256,6 @@
       self.addValidChildren = addValidChildren;
 
       self.elements = elements;
-    };
-  })(ibis);
-
-  /**
-   * Copyright (c) Moxiecode Systems AB. All rights reserved.
-   * Copyright (c) 1999–2015 Ephox Corp. All rights reserved.
-   * Copyright (c) 2009–2025 Ryan Demmer. All rights reserved.
-   * @note    Forked or includes code from TinyMCE 3.x/4.x/5.x (originally under LGPL 2.1) and relicensed under GPL v2+ per LGPL 2.1 § 3.
-   *
-   * Licensed under the GNU General Public License version 2 or later (GPL v2+):
-   * https://www.gnu.org/licenses/gpl-2.0.html
-   */
-
-
-  (function (ibis) {
-    /**
-     * This class parses HTML code using pure JavaScript and executes various events for each item it finds. It will
-     * always execute the events in the right order for tag soup code like <b><p></b></p>. It will also remove elements
-     * and attributes that doesn't fit the schema if the validate setting is enabled.
-     *
-     * @example
-     * var parser = new ibis.html.SaxParser({
-     *     validate: true,
-     *
-     *     comment: function(text) {
-     *         console.log('Comment:', text);
-     *     },
-     *
-     *     cdata: function(text) {
-     *         console.log('CDATA:', text);
-     *     },
-     *
-     *     text: function(text, raw) {
-     *         console.log('Text:', text, 'Raw:', raw);
-     *     },
-     *
-     *     start: function(name, attrs, empty) {
-     *         console.log('Start:', name, attrs, empty);
-     *     },
-     *
-     *     end: function(name) {
-     *         console.log('End:', name);
-     *     },
-     *
-     *     pi: function(name, text) {
-     *         console.log('PI:', name, text);
-     *     },
-     *
-     *     doctype: function(text) {
-     *         console.log('DocType:', text);
-     *     }
-     * }, schema);
-     * @class ibis.html.SaxParser
-     * @version 3.4
-     */
-
-    var each = ibis.each,
-      Entities = ibis.html.Entities;
-
-    // A list of form control or other elements whereby a name/id would override a form or document property
-    // https://developer.mozilla.org/en-US/docs/Web/API/HTMLFormElement/elements#value
-    // https://portswigger.net/research/dom-clobbering-strikes-back
-    var filteredClobberElements = ibis.makeMap('button,fieldset,form,iframe,img,image,input,object,output,select,textarea');
-
-    // Create a temp document and return a cached version of it in subsequent calls
-    var getTempDocument = (function () {
-      var cachedDocument = null;
-
-      return function () {
-
-        if (!cachedDocument) {
-          cachedDocument = document.implementation.createHTMLDocument('parser');
-        }
-
-        return cachedDocument;
-      };
-    })();
-    
-    /**
-     * Constructs a new SaxParser instance.
-     *
-     * @constructor
-     * @method SaxParser
-     * @param {Object} settings Name/value collection of settings. comment, cdata, text, start and end are callbacks.
-     * @param {ibis.html.Schema} schema HTML Schema class to use when parsing.
-     */
-    ibis.html.SaxParser = function (settings, schema) {
-      var self = this;
-
-      var doc = getTempDocument(), form = doc.createElement('form');
-
-      function noop() { }
-
-      settings = settings || {};
-      self.schema = schema = schema || new ibis.html.Schema();
-
-      if (settings.fix_self_closing !== false) {
-        settings.fix_self_closing = true;
-      }
-
-      if (settings.allow_event_attributes !== true) {
-        settings.allow_event_attributes = false;
-      }
-
-      if (settings.preserve_cdata !== false) {
-        settings.preserve_cdata = true;
-      }
-
-      // Add handler functions from settings and setup default handlers
-      each('comment cdata text start end pi doctype'.split(' '), function (name) {
-        if (name) {
-          self[name] = settings[name] || noop;
-        }
-      });
-
-      /**
-       * Returns the index of the end tag for a specific start tag. This can be
-       * used to skip all children of a parent element from being processed.
-       *
-       * @private
-       * @method findEndTag
-       * @param {ibis.html.Schema} schema Schema instance to use to match short ended elements.
-       * @param {String} html HTML string to find the end tag in.
-       * @param {Number} startIndex Indext to start searching at should be after the start tag.
-       * @return {Number} Index of the end tag.
-       */
-      self.findEndTag = function (schema, html, startIndex) {
-        var count = 1,
-          index, matches, tokenRegExp, shortEndedElements;
-
-        shortEndedElements = schema.getShortEndedElements();
-        tokenRegExp = /<([!?\/])?([A-Za-z0-9\-_\:\.]+)((?:\s+[^"\'>]+(?:(?:"[^"]*")|(?:\'[^\']*\')|[^>]*))*|\/|\s+)>/g;
-        tokenRegExp.lastIndex = index = startIndex;
-
-        while ((matches = tokenRegExp.exec(html))) {
-          index = tokenRegExp.lastIndex;
-
-          if (matches[1] === '/') { // End element
-            count--;
-          } else if (!matches[1]) { // Start element
-            if (matches[2] in shortEndedElements) {
-              continue;
-            }
-
-            count++;
-          }
-
-          if (count === 0) {
-            break;
-          }
-        }
-
-        return index;
-      };
-
-      /**
-       * Parses the specified HTML string and executes the callbacks for each item it finds.
-       *
-       * @example
-       * new SaxParser({...}).parse('<b>text</b>');
-       * @method parse
-       * @param {String} html Html string to sax parse.
-       */
-      self.parse = function (html, format) {
-        var self = this,
-          matches, index = 0,
-          value, endRegExp, stack = [],
-          attrList, i, text, name;
-        var isInternalElement, removeInternalElements, shortEndedElements, fillAttrsMap, isShortEnded;
-        var validate, elementRule, isValidElement, attr, attribsValue, validAttributesMap, validAttributePatterns;
-        var attributesRequired, attributesDefault, attributesForced;
-        var anyAttributesRequired, selfClosing, tokenRegExp, attrRegExp, specialElements, attrValue, idCount = 0;
-        var decode = Entities.decode,
-          fixSelfClosing, filteredUrlAttrs = ibis.makeMap('src,href,data,background,formaction,poster,xlink:href');
-        //var scriptUriRegExp = /((java|vb)script|mhtml):/i;
-        var processHtml;
-
-        // parser format - html, xml
-        format = format || 'html';
-
-        function processEndTag(name) {
-          var pos, i;
-
-          // Find position of parent of the same type
-          pos = stack.length;
-          while (pos--) {
-            if (stack[pos].name === name) {
-              break;
-            }
-          }
-
-          // Found parent
-          if (pos >= 0) {
-            // Close all the open elements
-            for (i = stack.length - 1; i >= pos; i--) {
-              name = stack[i];
-
-              if (name.valid) {
-                self.end(name.name);
-              }
-            }
-
-            // Remove the open elements from the stack
-            stack.length = pos;
-          }
-        }
-
-        /*function isInvalidUri(settings, uri) {
-          if (settings.allow_html_data_urls) {
-            return false;
-          } else if (/^data:image\//i.test(uri)) {
-            return settings.allow_svg_data_urls === false && /^data:image\/svg\+xml/i.test(uri);
-          } else {
-            return /^data:/i.test(uri);
-          }
-        }*/
-
-        // a data attribute is any attribute with a hyphen, eg: data- or ng- or v-
-        function isDataAttribute(name) {
-          return name.indexOf('-') > 0;
-        }
-
-        // an aria attribute is any attribute that starts with aria-
-        function isAriaAttribute(name) {
-          return name.indexOf('aria-') === 0;
-        }
-
-        function isEventAttribute(name) {
-          return name.indexOf('on') == 0;
-        }
-
-        function isFilterdUrlAttribute(name) {
-          return name in filteredUrlAttrs;
-        }
-
-        function processComment(value) {
-          // Ignore empty comments
-          if (value === '') {
-            return value;
-          }
-
-          // Padd comment value to avoid browsers from parsing invalid comments as HTML
-          if (value.charAt(0) === '>') {
-            value = ' ' + value;
-          }
-
-          if (!settings.allow_conditional_comments && value.substr(0, 3).toLowerCase() === '[if') {
-            value = ' ' + value;
-          }
-
-          return value;
-        }
-
-        function processMalformedComment(value, startIndex) {
-          var startTag = value || '';
-          var isBogus = startTag.indexOf('--') !== 0;
-
-          // Find the end of the malformed/bogus comment
-          var endIndex = findCommentEndIndex(value, isBogus, startIndex);
-          value = value.substr(startIndex, endIndex - startIndex);
-
-          value = processComment(isBogus ? startTag + value : value);
-
-          return endIndex + 1;
-        }
-
-        function isConditionalComment(html, startIndex) {
-          return /^\s*\[if [\w\W]+\]>.*<!\[endif\](--!?)?>/.test(html.substr(startIndex));
-        }
-
-        function findCommentEndIndex(html, isBogus, startIndex) {
-          var lcHtml = html.toLowerCase();
-          if (lcHtml.indexOf('[if ', startIndex) !== -1 && isConditionalComment(lcHtml, startIndex)) {
-            var endIfIndex = lcHtml.indexOf('[endif]', startIndex);
-            return lcHtml.indexOf('>', endIfIndex);
-          } else {
-            if (isBogus) {
-              var endIndex = lcHtml.indexOf('>', startIndex);
-              return endIndex !== -1 ? endIndex : lcHtml.length;
-            } else {
-              var endCommentRegexp = /--!?>/;
-              endCommentRegexp.lastIndex = startIndex;
-              var match = endCommentRegexp.exec(html);
-              return match ? match.index + match[0].length : lcHtml.length;
-            }
-          }
-        }
-
-        function trimComments(text) {
-          var sanitizedText = text;
-
-          while (/<!--|--!?>/g.test(sanitizedText)) {
-            sanitizedText = sanitizedText.replace(/<!--|--!?>/g, '');
-          }
-
-          return sanitizedText;
-        }
-
-        function checkBogusAttribute(regExp, attrString) {
-          var matches = regExp.exec(attrString);
-
-          if (matches) {
-            var name = matches[1];
-            var value = matches[2];
-
-            return typeof name === 'string' && name.toLowerCase() === 'data-mce-bogus' ? value : null;
-          } else {
-            return null;
-          }
-        }
-
-        function parseAttribute(tagName, name, value, val2, val3) {
-          var attrRule, i;// trimRegExp = /[\s\u0000-\u001F]+/g;
-
-          name = name.toLowerCase();
-          value = name in fillAttrsMap ? name : decode(value || val2 || val3 || ''); // Handle boolean attribute than value attribute
-
-          // Validate name and value pass through all data- attributes
-          if (validate && !isInternalElement && !isDataAttribute(name) && !isAriaAttribute(name)) {
-
-            // block event attributes, eg: onload
-            if (!settings.allow_event_attributes && isEventAttribute(name)) {
-              return;
-            }
-
-            attrRule = validAttributesMap[name];
-
-            // Find rule by pattern matching
-            if (!attrRule && validAttributePatterns) {
-              i = validAttributePatterns.length;
-              while (i--) {
-                attrRule = validAttributePatterns[i];
-                if (attrRule.pattern.test(name)) {
-                  break;
-                }
-              }
-
-              // No rule matched
-              if (i === -1) {
-                attrRule = null;
-              }
-            }
-
-            // No attribute rule found
-            if (!attrRule) {
-              return;
-            }
-
-            // Validate value
-            if (attrRule.validValues && !(value in attrRule.validValues)) {
-              return;
-            }
-          }
-
-          // Attempt to block any dom clobbering on document or forms
-          // See https://www.slideshare.net/x00mario/in-the-dom-no-one-will-hear-you-scream
-          var isNameOrId = name === 'name' || name === 'id';
-
-          if (isNameOrId && tagName in filteredClobberElements && (value in doc || value in form)) {
-            return;
-          }
-
-          // Block any javascript: urls or non image data uris
-          if (isFilterdUrlAttribute(name) && !ibis.util.URI.isDomSafe(value, tagName, settings)) {
-            return;
-          }
-
-          // Block any javascript: urls or non image data uris
-          /*if (filteredUrlAttrs[name] && !settings.allow_script_urls) {
-            var uri = value.replace(trimRegExp, '');
-
-            try {
-              // Might throw malformed URI sequence
-              uri = decodeURIComponent(uri);
-            } catch (ex) {
-              // Fallback to non UTF-8 decoder
-              uri = unescape(uri);
-            }
-
-            if (scriptUriRegExp.test(uri)) {
-              return;
-            }
-
-            if (isInvalidUri(settings, uri)) {
-              return;
-            }
-          }*/
-
-          // Block data or event attributes on elements marked as internal
-          if (isInternalElement) {
-            if (isFilterdUrlAttribute(name)) {
-              return;
-            }
-            // only allow event attributes if enabled
-            if (isEventAttribute(name) && !settings.allow_event_attributes) {
-              return;
-            }
-          }
-
-          // Add attribute to list and map
-          attrList.map[name] = value;
-          attrList.push({
-            name: name,
-            value: value
-          });
-        }
-
-        // Precompile RegExps and map objects
-        tokenRegExp = new RegExp('<(?:' +
-          '(?:!--([\\w\\W]*?)--!?>)|' + // Comment
-          '(?:!\\[CDATA\\[([\\w\\W]*?)\\]\\]>)|' + // CDATA
-          '(?:![Dd][Oo][Cc][Tt][Yy][Pp][Ee]([\\w\\W]*?)>)|' + // DOCTYPE (case insensitive)
-          '(?:\\?([^\\s\\/<>]+) ?([\\w\\W]*?)[?/]>)|' + // PI
-          '(?:\\/([A-Za-z][A-Za-z0-9\\-_\\:\\.]*)>)|' + // End element
-          '(?:([A-Za-z][A-Za-z0-9\\-_\\:\\.]*)((?:\\s+[^"\'>]+(?:(?:"[^"]*")|(?:\'[^\']*\')|[^>]*))*|\\/|\\s+)>)' + // Start element
-          ')', 'g');
-
-        attrRegExp = /([\w:\-]+)(?:\s*=\s*(?:(?:\"((?:[^\"])*)\")|(?:\'((?:[^\'])*)\')|([^>\s]+)))?/g;
-
-        // Setup lookup tables for empty elements and boolean attributes
-        shortEndedElements = schema.getShortEndedElements();
-        selfClosing = settings.self_closing_elements || schema.getSelfClosingElements();
-        fillAttrsMap = schema.getBoolAttrs();
-        validate = settings.validate;
-        removeInternalElements = settings.remove_internals;
-        fixSelfClosing = settings.fix_self_closing;
-        specialElements = schema.getSpecialElements();
-        processHtml = html + '>';
-
-        while ((matches = tokenRegExp.exec(processHtml))) {
-          // Text
-          if (index < matches.index) {
-            self.text(decode(html.substr(index, matches.index - index)));
-          }
-
-          if ((value = matches[6])) { // End element
-            value = value.toLowerCase();
-
-            // IE will add a ":" in front of elements it doesn't understand like custom elements or HTML5 elements
-            if (value.charAt(0) === ':') {
-              value = value.substr(1);
-            }
-
-            processEndTag(value);
-          } else if ((value = matches[7])) { // Start element
-            // Did we consume the extra character then treat it as text
-            // This handles the case with html like this: "text a<b text"
-            if (matches.index + matches[0].length > html.length) {
-              self.text(decode(html.substr(matches.index)));
-              index = matches.index + matches[0].length;
-              continue;
-            }
-
-            value = value.toLowerCase();
-
-            // IE will add a ":" in front of elements it doesn't understand like custom elements or HTML5 elements
-            if (value.charAt(0) === ':') {
-              value = value.substr(1);
-            }
-
-            isShortEnded = value in shortEndedElements;
-
-            // Is self closing tag for example an <li> after an open <li>
-            if (fixSelfClosing && selfClosing[value] && stack.length > 0 && stack[stack.length - 1].name === value) {
-              processEndTag(value);
-            }
-
-            // Always invalidate element if it's marked as bogus
-            var bogusValue = checkBogusAttribute(attrRegExp, matches[8]);
-            if (bogusValue !== null) {
-              if (bogusValue === 'all') {
-                index = self.findEndTag(schema, html, tokenRegExp.lastIndex);
-                tokenRegExp.lastIndex = index;
-                continue;
-              }
-
-              isValidElement = false;
-            }
-
-            // Validate element
-            if (!validate || (elementRule = schema.getElementRule(value))) {
-              isValidElement = true;
-
-              // Grab attributes map and patters when validation is enabled
-              if (validate) {
-                validAttributesMap = elementRule.attributes;
-                validAttributePatterns = elementRule.attributePatterns;
-              }
-
-              // Parse attributes
-              if ((attribsValue = matches[8])) {
-                isInternalElement = attribsValue.indexOf('data-mce-type') !== -1; // Check if the element is an internal element
-
-                // If the element has internal attributes then remove it if we are told to do so
-                if (isInternalElement && removeInternalElements) {
-                  isValidElement = false;
-                }
-
-                attrList = [];
-                attrList.map = {};
-
-                //attribsValue.replace(attrRegExp, parseAttribute);
-                // eslint-disable-next-line no-loop-func
-                attribsValue.replace(attrRegExp, (match, name, val, val2, val3) => {
-                  parseAttribute(value, name, val, val2, val3);
-                  return '';
-                });
-              } else {
-                attrList = [];
-                attrList.map = {};
-              }
-
-              // Process attributes if validation is enabled
-              if (validate && !isInternalElement) {
-                attributesRequired = elementRule.attributesRequired;
-                attributesDefault = elementRule.attributesDefault;
-                attributesForced = elementRule.attributesForced;
-                anyAttributesRequired = elementRule.removeEmptyAttrs;
-
-                // Check if any attribute exists
-                if (anyAttributesRequired && !attrList.length) {
-                  isValidElement = false;
-                }
-
-                // Handle forced attributes
-                if (attributesForced) {
-                  i = attributesForced.length;
-                  while (i--) {
-                    attr = attributesForced[i];
-                    name = attr.name;
-                    attrValue = attr.value;
-
-                    if (attrValue === '{$uid}') {
-                      attrValue = 'mce_' + idCount++;
-                    }
-
-                    attrList.map[name] = attrValue;
-                    attrList.push({
-                      name: name,
-                      value: attrValue
-                    });
-                  }
-                }
-
-                // Handle default attributes
-                if (attributesDefault) {
-                  i = attributesDefault.length;
-                  while (i--) {
-                    attr = attributesDefault[i];
-                    name = attr.name;
-
-                    if (!(name in attrList.map)) {
-                      attrValue = attr.value;
-
-                      if (attrValue === '{$uid}') {
-                        attrValue = 'mce_' + idCount++;
-                      }
-
-                      attrList.map[name] = attrValue;
-                      attrList.push({
-                        name: name,
-                        value: attrValue
-                      });
-                    }
-                  }
-                }
-
-                // Handle required attributes
-                if (attributesRequired) {
-                  i = attributesRequired.length;
-                  while (i--) {
-                    if (attributesRequired[i] in attrList.map) {
-                      break;
-                    }
-                  }
-
-                  // None of the required attributes where found
-                  if (i === -1) {
-                    isValidElement = false;
-                  }
-                }
-
-                // Invalidate element if it's marked as bogus
-                if ((attr = attrList.map['data-mce-bogus'])) {
-                  if (attr === 'all') {
-                    index = self.findEndTag(schema, html, tokenRegExp.lastIndex);
-                    tokenRegExp.lastIndex = index;
-                    continue;
-                  }
-
-                  isValidElement = false;
-                }
-              }
-
-              if (isValidElement) {
-                self.start(value, attrList, isShortEnded);
-              }
-            } else {
-              isValidElement = false;
-            }
-
-            // Treat script, noscript and style a bit different since they may include code that looks like elements
-            if ((endRegExp = specialElements[value]) && value != 'title' && value != 'textarea') {
-              endRegExp.lastIndex = index = matches.index + matches[0].length;
-
-              if ((matches = endRegExp.exec(html))) {
-                if (isValidElement) {
-                  text = html.substr(index, matches.index - index);
-                }
-
-                index = matches.index + matches[0].length;
-              } else {
-                text = html.substr(index);
-                index = html.length;
-              }
-
-              if (isValidElement) {
-                if (text.length > 0) {
-                  self.text(text, true);
-                }
-
-                self.end(value);
-              }
-
-              tokenRegExp.lastIndex = index;
-              continue;
-            }
-
-            // Push value on to stack
-            if (!isShortEnded) {
-              if (!attribsValue || attribsValue.indexOf('/') != attribsValue.length - 1) {
-                stack.push({
-                  name: value,
-                  valid: isValidElement
-                });
-              } else if (isValidElement) {
-                self.end(value);
-              }
-            }
-          } else if ((value = matches[1])) { // Comment
-            self.comment(trimComments(processComment(value)));
-          } else if ((value = matches[2])) { // CDATA
-
-            // Ensure we are in a valid CDATA context (eg child of svg or mathml). If we aren't in a valid context then the cdata should
-            // be treated as a bogus comment. See https://html.spec.whatwg.org/multipage/parsing.html#markup-declaration-open-state
-            var isValidCdataSection = format === 'xml' || settings.preserve_cdata || stack.length > 0 && schema.isValidChild(stack[stack.length - 1].name, '#cdata');
-
-            if (isValidCdataSection) {
-              self.cdata(trimComments(value));
-            } else {
-              index = processMalformedComment('', matches.index + 2);
-              tokenRegExp.lastIndex = index;
-              continue;
-            }
-          } else if ((value = matches[3])) { // DOCTYPE
-            self.doctype(value);
-          } else if ((value = matches[4])) { // PI
-            self.pi(value, matches[5]);
-
-            /*if (format === 'xml') {
-              self.pi(value, matches[5]);
-            } else {
-              // Processing Instructions aren't valid in HTML so it should be treated as a bogus comment.
-              // See https://html.spec.whatwg.org/multipage/parsing.html#tag-open-state
-              index = processMalformedComment('?', matches.index + 2); // <? === 2 chars
-
-              tokenRegExp.lastIndex = index;
-              continue;
-            }*/
-          }
-
-          index = matches.index + matches[0].length;
-        }
-
-        // Text
-        if (index < html.length) {
-          self.text(decode(html.substr(index)));
-        }
-
-        // Close any open elements
-        for (i = stack.length - 1; i >= 0; i--) {
-          value = stack[i];
-
-          if (value.valid) {
-            self.end(value.name);
-          }
-        }
-      };
     };
   })(ibis);
 
@@ -13629,12 +12801,13 @@
    */
 
   /**
-   * This class is used to write HTML tags out it can be used with the Serializer or the SaxParser.
+   * This class is used to write HTML tags out it can be used with the Serializer.
    *
    * @class ibis.html.Writer
    * @example
    * var writer = new ibis.html.Writer({indent : true});
-   * var parser = new ibis.html.SaxParser(writer).parse('<p><br></p>');
+   * writer.start('p');
+   * writer.end('p');
    * console.log(writer.getContent());
    *
    * @class ibis.html.Writer
@@ -14937,7 +14110,6 @@
     var each = ibis.each,
       is = ibis.is,
       isWebKit = ibis.isWebKit,
-      isIE = ibis.isIE,
       Entities = ibis.html.Entities,
       //simpleSelectorRe = /^([a-z0-9],?)+$/i,
       whiteSpaceRegExp = /^[ \t\r\n]*$/,
@@ -15002,8 +14174,9 @@
       self.files = {};
       self.cssFlicker = false;
       self.counter = 0;
-      self.stdMode = !ibis.isIE || d.documentMode >= 8;
-      self.boxModel = !ibis.isIE || d.compatMode == "CSS1Compat" || self.stdMode;
+      // Kept for backwards compatibility, always true in supported browsers
+      self.stdMode = true;
+      self.boxModel = true;
       self.hasOuterHTML = "outerHTML" in d.createElement("a");
 
       self.settings = s = ibis.extend({
@@ -15071,8 +14244,7 @@
         var self = this,
           clone, doc;
 
-        // TODO: Add feature detection here in the future
-        if (!isIE || ibis.isIE11 || node.nodeType !== 1 || deep) {
+        if (node.nodeType !== 1 || deep) {
           return node.cloneNode(deep);
         }
 
@@ -15127,11 +14299,10 @@
        * @return {Object} Viewport object with fields x, y, w and h.
        */
       getViewPort: function (w) {
-        var d, b;
+        var b;
 
         w = !w ? this.win : w;
-        d = w.document;
-        b = this.boxModel ? d.documentElement : d.body;
+        b = w.document.documentElement;
 
         // Returns viewport size excluding scrollbars
         return {
@@ -15586,7 +14757,7 @@
           if (keep_children) {
             while ((child = node.firstChild)) {
               // IE 8 will crash if you don't remove completely empty text nodes
-              if (!ibis.isIE || child.nodeType !== 3 || child.nodeValue) {
+              if (child.nodeType !== 3 || child.nodeValue) {
                 parent.insertBefore(child, node);
               } else {
                 node.removeChild(child);
@@ -15654,7 +14825,7 @@
           }
 
           if (na == 'float') {
-            na = ibis.isIE && ibis.isIE < 12 ? 'styleFloat' : 'cssFloat';
+            na = 'cssFloat';
           }
 
           s[na] = v || '';
@@ -15938,11 +15109,6 @@
           }
         }
 
-        if (isIE && self.props[n]) {
-          v = e[self.props[n]];
-          v = v && v.nodeValue ? v.nodeValue : v;
-        }
-
         if (!v) {
           v = e.getAttribute(n, 2);
         }
@@ -15976,78 +15142,6 @@
         // Remove Apple and WebKit stuff
         if (isWebKit && n === "class" && v) {
           v = v.replace(/(apple|webkit)\-[a-z\-]+/gi, '');
-        }
-
-        // Handle IE issues
-        if (isIE) {
-          switch (n) {
-            case 'rowspan':
-            case 'colspan':
-              // IE returns 1 as default value
-              if (v === 1) {
-                v = '';
-              }
-
-              break;
-
-            case 'size':
-              // IE returns +0 as default value for size
-              if (v === '+0' || v === 20 || v === 0) {
-                v = '';
-              }
-
-              break;
-
-            case 'width':
-            case 'height':
-            case 'vspace':
-            case 'checked':
-            case 'disabled':
-            case 'readonly':
-              if (v === 0) {
-                v = '';
-              }
-
-              break;
-
-            case 'hspace':
-              // IE returns -1 as default value
-              if (v === -1) {
-                v = '';
-              }
-
-              break;
-
-            case 'maxlength':
-            case 'tabindex':
-              // IE returns default value
-              if (v === 32768 || v === 2147483647 || v === '32768') {
-                v = '';
-              }
-
-              break;
-
-            case 'multiple':
-            case 'compact':
-            case 'noshade':
-            case 'nowrap':
-              if (v === 65535) {
-                return n;
-              }
-
-              return dv;
-
-            case 'shape':
-              v = v.toLowerCase();
-              break;
-
-            default:
-              // IE has odd anonymous function for event attributes
-              if (n.indexOf('on') === 0 && v) {
-                v = '' + v;
-                v = v.replace(/^function\s+\w+\(\)\s+\{\s+(.*)\s+\}$/, '$1');
-              }
-          }
         }
 
         return (v !== undef && v !== null && v !== '') ? '' + v : dv;
@@ -16111,7 +15205,7 @@
           // Must check the computed style (pass true) — inline style is '' when unset, not 'static'
           if (ro === body && n.getBoundingClientRect && self.getStyle(body, 'position', true) === 'static') {
             n = n.getBoundingClientRect();
-            e = self.boxModel ? d.documentElement : d.body;
+            e = d.documentElement;
 
             // Add scroll offsets from documentElement or body since IE with the wrong box model will use d.body and so do WebKit
             // Also remove the body/documentelement clientTop/clientLeft on IE 6, 7 since they offset the position
@@ -16442,36 +15536,7 @@
         var self = this;
 
         return self.run(element, function (element) {
-          if (isIE) {
-            // Remove all child nodes, IE keeps empty text nodes in DOM
-            while (element.firstChild) {
-              element.removeChild(element.firstChild);
-            }
-
-            try {
-              // IE will remove comments from the beginning
-              // unless you padd the contents with something
-              element.innerHTML = '<br />' + html;
-              element.removeChild(element.firstChild);
-            } catch (ex) {
-              // IE sometimes produces an unknown runtime error on innerHTML if it's an block element within a block element for example a div inside a p
-              // This seems to fix this problem
-
-              // Create new div with HTML contents and a BR infront to keep comments
-              var newElement = self.create('div');
-              newElement.innerHTML = '<br />' + html;
-
-              // Add all children from div to target
-              each(ibis.grep(newElement.childNodes), function (node, i) {
-                // Skip br element
-                if (i && element.canHaveHTML) {
-                  element.appendChild(node);
-                }
-              });
-            }
-          } else {
-            element.innerHTML = html;
-          }
+          element.innerHTML = html;
 
           return html;
         });
@@ -16545,21 +15610,7 @@
           if (e.nodeType == 1) {
             d = d || e.ownerDocument || self.doc;
 
-            if (isIE) {
-              try {
-                // Try outerHTML for IE it sometimes produces an unknown runtime error
-                if (isIE && e.nodeType == 1) {
-                  e.outerHTML = h;
-                } else {
-                  setHTML(e, h, d);
-                }
-              } catch (ex) {
-                // Fix for unknown runtime error
-                setHTML(e, h, d);
-              }
-            } else {
-              setHTML(e, h, d);
-            }
+            setHTML(e, h, d);
           }
         });
       },
@@ -16869,39 +15920,10 @@
        * @return {NodeList} NodeList with attributes.
        */
       getAttribs: function (n) {
-        var o;
-
         n = this.get(n);
 
         if (!n) {
           return [];
-        }
-
-        if (isIE) {
-          o = [];
-
-          // Object will throw exception in IE
-          if (n.nodeName == 'OBJECT') {
-            return n.attributes;
-          }
-
-          // IE doesn't keep the selected attribute if you clone option elements
-          if (n.nodeName === 'OPTION' && this.getAttrib(n, 'selected')) {
-            o.push({
-              specified: 1,
-              nodeName: 'selected'
-            });
-          }
-
-          // It's crazy that this is faster in IE but it's because it returns all attributes all the time
-          n.cloneNode(false).outerHTML.replace(/<\/?[\w:\-]+ ?|=[\"][^\"]+\"|=\'[^\']+\'|=[\w\-]+|>/gi, '').replace(/[\w:\-]+/gi, function (a) {
-            o.push({
-              specified: 1,
-              nodeName: a
-            });
-          });
-
-          return o;
         }
 
         return n.attributes;
@@ -21040,14 +20062,106 @@
    */
 
 
-  var DomParser$2 = ibis.html.DomParser, Schema$1 = ibis.html.Schema, each$6 = ibis.each, DOM = ibis.DOM;
+  /**
+   * WebKit has a nasty bug where the all computed styles gets added to style attributes when copy/pasting contents.
+   * This fix solves that by simply removing the whole style attribute.
+   *
+   * The paste_webkit_styles option can be set to specify what to keep:
+   *  paste_webkit_styles: "none" // Keep no styles
+   *  paste_webkit_styles: "all", // Keep all of them
+   *  paste_webkit_styles: "font-weight color" // Keep specific ones
+   * 
+   * @param {Object} self A reference to the plugin.
+   * @param {String} content Content that needs to be processed.
+   * @return {String} Processed contents.
+   */
+  function removeWebKitStyles(editor, content) {
+      // Filter away styles that isn't matching the target node
+      var webKitStyles = editor.settings.paste_webkit_styles;
+
+      if (editor.settings.paste_remove_styles_if_webkit !== true || webKitStyles == "all") {
+          return content;
+      }
+
+      if (webKitStyles) {
+          webKitStyles = webKitStyles.split(/[, ]/);
+      }
+
+      // Keep specific styles that doesn't match the current node computed style
+      if (webKitStyles) {
+          var dom = editor.dom,
+              node = editor.selection.getNode();
+
+          content = content.replace(/(<[^>]+) style="([^"]*)"([^>]*>)/gi, function (all, before, value, after) {
+              var inputStyles = dom.parseStyle(value, 'span'),
+                  outputStyles = {};
+
+              if (webKitStyles === "none") {
+                  return before + after;
+              }
+
+              for (var i = 0; i < webKitStyles.length; i++) {
+                  var inputValue = inputStyles[webKitStyles[i]],
+                      currentValue = dom.getStyle(node, webKitStyles[i], true);
+
+                  if (/color/.test(webKitStyles[i])) {
+                      inputValue = dom.toHex(inputValue);
+                      currentValue = dom.toHex(currentValue);
+                  }
+
+                  if (currentValue != inputValue) {
+                      outputStyles[webKitStyles[i]] = inputValue;
+                  }
+              }
+
+              outputStyles = dom.serializeStyle(outputStyles, 'span');
+              if (outputStyles) {
+                  return before + ' style="' + outputStyles + '"' + after;
+              }
+
+              return before + after;
+          });
+      } else {
+          // Remove all external styles
+          content = content.replace(/(<[^>]+) style="([^"]*)"([^>]*>)/gi, '$1$3');
+      }
+
+      // Keep internal styles
+      content = content.replace(/(<[^>]+) data-mce-style="([^"]+)"([^>]*>)/gi, function (all, before, value, after) {
+          return before + ' style="' + value + '"' + after;
+      });
+
+      return content;
+  }
+  var setup$3 = function (editor) {
+      if (ibis.isWebKit) {
+          editor.onPastePreProcess.add(function (editor, o) {
+              if (!o.isWordContent) {
+                  o.content = removeWebKitStyles(editor, o.content);
+              }
+          });
+      }
+  };
+
+  /**
+   * Copyright (c) Moxiecode Systems AB. All rights reserved.
+   * Copyright (c) 1999–2015 Ephox Corp. All rights reserved.
+   * Copyright (c) 2009–2025 Ryan Demmer. All rights reserved.
+   * @note    Forked or includes code from TinyMCE 3.x/4.x/5.x (originally under LGPL 2.1) and relicensed under GPL v2+ per LGPL 2.1 § 3.
+   *
+   * Licensed under the GNU General Public License version 2 or later (GPL v2+):
+   * https://www.gnu.org/licenses/gpl-2.0.html
+   */
+
+
+  var DomParser$2 = ibis.html.DomParser, Schema$1 = ibis.html.Schema, each$5 = ibis.each, DOM = ibis.DOM;
 
   var mceInternalUrlPrefix = 'data:text/mce-internal,';
 
   var resetStyleAttribute = function (content) {
     var div = DOM.create('div', {}, content);
 
-    each$6(DOM.select('[style]', div), function (elm) {
+    each$5(DOM.select('[style]', div), function (elm) {
         elm.setAttribute('style', elm.getAttribute('data-mce-style') || '');
     });
 
@@ -21057,7 +20171,7 @@
   var updateInternalStyleAttribute = function (content) {
     var div = DOM.create('div', {}, content);
 
-    each$6(DOM.select('[style]', div), function (elm) {
+    each$5(DOM.select('[style]', div), function (elm) {
       var style = elm.getAttribute('style');
 
       if (style) {
@@ -21092,12 +20206,12 @@
       return Object.values(value).length;
     }
 
-    each$6(rules, function (r) {
+    each$5(rules, function (r) {
 
       if (r.selectorText) {
         var styles = {};
 
-        each$6(r.style, function (name) {
+        each$5(r.style, function (name) {
           var value = r.style.getPropertyValue(name);
 
           if (isValue(value)) {
@@ -21106,7 +20220,7 @@
 
         });
 
-        each$6(r.selectorText.split(','), function (selector) {
+        each$5(r.selectorText.split(','), function (selector) {
           selector = selector.trim();
 
           if (selector.indexOf('.mce') == 0 || selector.indexOf('.mce-') !== -1 || selector.indexOf('.mso-') !== -1) {
@@ -21131,7 +20245,7 @@
 
     styles = ibis.extend(styles, parseCSS(content));
 
-    each$6(styles, function (value, selector) {
+    each$5(styles, function (value, selector) {
       // skip Word stuff
       if (selector.indexOf('Mso') !== -1) {
         return true;
@@ -21324,146 +20438,6 @@
 
     return html;
   }
-
-  /**
-   * Copyright (c) Moxiecode Systems AB. All rights reserved.
-   * Copyright (c) 1999–2015 Ephox Corp. All rights reserved.
-   * Copyright (c) 2009–2025 Ryan Demmer. All rights reserved.
-   * @note    Forked or includes code from TinyMCE 3.x/4.x/5.x (originally under LGPL 2.1) and relicensed under GPL v2+ per LGPL 2.1 § 3.
-   *
-   * Licensed under the GNU General Public License version 2 or later (GPL v2+):
-   * https://www.gnu.org/licenses/gpl-2.0.html
-   */
-
-
-  var each$5 = ibis.each;
-
-  /**
-   * Removes BR elements after block elements. IE9 has a nasty bug where it puts a BR element after each
-   * block element when pasting from word. This removes those elements.
-   *
-   * This:
-   *  <p>a</p><br><p>b</p>
-   *
-   * Becomes:
-   *  <p>a</p><p>b</p>
-   */
-  function removeExplorerBrElementsAfterBlocks(editor, html, internal) {
-      // Produce block regexp based on the block elements in schema
-      var blockElements = [];
-
-      each$5(editor.schema.getBlockElements(), function (block, blockName) {
-          blockElements.push(blockName);
-      });
-
-      var explorerBlocksRegExp = new RegExp(
-          '(?:<br>&nbsp;[\\s\\r\\n]+|<br>)*(<\\/?(' + blockElements.join('|') + ')[^>]*>)(?:<br>&nbsp;[\\s\\r\\n]+|<br>)*',
-          'g'
-      );
-
-      // Remove BR:s from: <BLOCK>X</BLOCK><BR>
-      html = filter(html, [
-          [explorerBlocksRegExp, '$1']
-      ]);
-
-      // IE9 also adds an extra BR element for each soft-linefeed and it also adds a BR for each word wrap break
-      html = filter(html, [
-          [/<br><br>/g, '<BR><BR>'], // Replace multiple BR elements with uppercase BR to keep them intact
-          [/<br>/g, ' '], // Replace single br elements with space since they are word wrap BR:s
-          [/<BR><BR>/g, '<br>'] // Replace back the double brs but into a single BR
-      ]);
-
-      return html;
-  }
-
-  /**
-   * WebKit has a nasty bug where the all computed styles gets added to style attributes when copy/pasting contents.
-   * This fix solves that by simply removing the whole style attribute.
-   *
-   * The paste_webkit_styles option can be set to specify what to keep:
-   *  paste_webkit_styles: "none" // Keep no styles
-   *  paste_webkit_styles: "all", // Keep all of them
-   *  paste_webkit_styles: "font-weight color" // Keep specific ones
-   * 
-   * @param {Object} self A reference to the plugin.
-   * @param {String} content Content that needs to be processed.
-   * @return {String} Processed contents.
-   */
-  function removeWebKitStyles(editor, content) {
-      // Filter away styles that isn't matching the target node
-      var webKitStyles = editor.settings.paste_webkit_styles;
-
-      if (editor.settings.paste_remove_styles_if_webkit !== true || webKitStyles == "all") {
-          return content;
-      }
-
-      if (webKitStyles) {
-          webKitStyles = webKitStyles.split(/[, ]/);
-      }
-
-      // Keep specific styles that doesn't match the current node computed style
-      if (webKitStyles) {
-          var dom = editor.dom,
-              node = editor.selection.getNode();
-
-          content = content.replace(/(<[^>]+) style="([^"]*)"([^>]*>)/gi, function (all, before, value, after) {
-              var inputStyles = dom.parseStyle(value, 'span'),
-                  outputStyles = {};
-
-              if (webKitStyles === "none") {
-                  return before + after;
-              }
-
-              for (var i = 0; i < webKitStyles.length; i++) {
-                  var inputValue = inputStyles[webKitStyles[i]],
-                      currentValue = dom.getStyle(node, webKitStyles[i], true);
-
-                  if (/color/.test(webKitStyles[i])) {
-                      inputValue = dom.toHex(inputValue);
-                      currentValue = dom.toHex(currentValue);
-                  }
-
-                  if (currentValue != inputValue) {
-                      outputStyles[webKitStyles[i]] = inputValue;
-                  }
-              }
-
-              outputStyles = dom.serializeStyle(outputStyles, 'span');
-              if (outputStyles) {
-                  return before + ' style="' + outputStyles + '"' + after;
-              }
-
-              return before + after;
-          });
-      } else {
-          // Remove all external styles
-          content = content.replace(/(<[^>]+) style="([^"]*)"([^>]*>)/gi, '$1$3');
-      }
-
-      // Keep internal styles
-      content = content.replace(/(<[^>]+) data-mce-style="([^"]+)"([^>]*>)/gi, function (all, before, value, after) {
-          return before + ' style="' + value + '"' + after;
-      });
-
-      return content;
-  }
-  var setup$3 = function (editor) {
-      if (ibis.isWebKit) {
-          editor.onPastePreProcess.add(function (editor, o) {
-              if (!o.isWordContent) {
-                  o.content = removeWebKitStyles(editor, o.content);
-              }
-          });
-      }
-      
-      if (ibis.isIE || ibis.isIE12) {
-          editor.onPastePostProcess.add(function (editor, o) {
-              if (!o.isWordContent) {
-                  o.content = removeExplorerBrElementsAfterBlocks(editor, o.content);
-              }
-          });
-      }
-  };
 
   /**
    * Copyright (c) 2009–2025 Ryan Demmer. All rights reserved.
@@ -22648,7 +21622,6 @@
 
 
   var each$3 = ibis.each;
-  var isIE$1 = ibis.isIE || ibis.isIE12;
 
   function preProcess(editor, o) {
       var h = o.content;
@@ -22754,15 +21727,6 @@
               dom.setAttrib(el, 'src', editor.convertURL(src));
           }
       });
-
-      // remove font and underline tags in IE
-      if (isIE$1) {
-          each$3(dom.select('a', o.node), function (el) {
-              each$3(dom.select('font,u'), function (n) {
-                  dom.remove(n, 1);
-              });
-          });
-      }
 
       // remove tags
       if (settings.paste_remove_tags) {
@@ -23077,9 +22041,6 @@
       Serializer = ibis.html.Serializer,
       BlobCache = ibis.file.BlobCache,
       Env = ibis.util.Env;
-
-  // IE flag to include Edge
-  var isIE = ibis.isIE || ibis.isIE12;
 
   function getBase64FromUri(uri) {
       var idx;
@@ -23617,18 +22578,6 @@
           // Not a keyboard paste prevent default paste and try to grab the clipboard contents using different APIs
           if (!isKeyBoardPaste()) {
               e.preventDefault();
-          }
-
-          // Try IE only method if paste isn't a keyboard paste
-          if (isIE && (!isKeyBoardPaste() || e.ieFake) && !hasContentType(clipboardContent, 'text/html')) {
-              pasteBin.create();
-
-              editor.dom.bind(editor.dom.get('mcepastebin'), 'paste', function (e) {
-                  e.stopPropagation();
-              });
-
-              editor.getDoc().execCommand('Paste', false, null);
-              clipboardContent["text/html"] = pasteBin.getHtml();
           }
 
           if (isPlainTextFileUrl$1(clipboardContent)) {
@@ -24818,20 +23767,6 @@
       return func;
     }
 
-    function hasContentEditableState(node, value) {
-      if (node && node.nodeType === 1) {
-        if (node.contentEditable === value) {
-          return true;
-        }
-
-        if (node.getAttribute('data-mce-contenteditable') === value) {
-          return true;
-        }
-      }
-
-      return false;
-    }
-
     /**
   	 * This class handles control selection of elements. Controls are elements
   	 * that can be resized and needs to be selected as a whole. It adds custom resize handles
@@ -24851,25 +23786,12 @@
   	 */
     ibis.dom.ControlSelection = function (selection, editor) {
 
-      function getContentEditableRoot(root, node) {
-        while (node && node != root) {
-          if (hasContentEditableState(node, 'true') || hasContentEditableState(node, 'false')) {
-            return node;
-          }
-
-          node = node.parentNode;
-        }
-
-        return null;
-      }
-
       var dom = editor.dom,
         each = ibis.each;
-      var selectedElm, selectedElmGhost, resizeHelper, resizeHandles, selectedHandle, lastMouseDownEvent;
+      var selectedElm, selectedElmGhost, resizeHelper, resizeHandles, selectedHandle;
       var startX, startY, selectedElmX, selectedElmY, startW, startH, ratio, resizeStarted;
       var width, height, editableDoc = editor.getDoc(),
-        rootDocument = document,
-        isIE = ibis.isIE && ibis.isIE < 11;
+        rootDocument = document;
 
       var abs = Math.abs,
         round = Math.round,
@@ -25049,9 +23971,7 @@
 
         dom.removeClass(selectedElm, 'mce-resizing');
 
-        if (!isIE || selectedElm.nodeName == "TABLE") {
-          showResizeRect(selectedElm);
-        }
+        showResizeRect(selectedElm);
 
         editor.onObjectResized.dispatch(editor, selectedElm, width, height);
 
@@ -25075,7 +23995,6 @@
 
         // Reset width/height if user selects a new image/table
         if (selectedElm != targetElm) {
-          detachResizeStartListener();
           selectedElm = targetElm;
           width = height = 0;
         }
@@ -25160,14 +24079,6 @@
               style: 'cursor:' + name + '-resize;'
             });
 
-            // Hides IE move layer cursor
-            // If we set it on Chrome we get this wounderful bug: #6725
-            // Edge doesn't have this issue however setting contenteditable
-            // will move the selection to that element on Edge 17 see #TINY-1679
-            if (isIE === 11) {
-              handleElm.contentEditable = false;
-            }
-
             dom.bind(handleElm, 'mousedown', function (e) {
               e.stopImmediatePropagation();
               e.preventDefault();
@@ -25231,105 +24142,19 @@
         });
 
         controlElm = e.type == 'mousedown' ? e.target : selection.getNode();
-        controlElm = dom.closest(controlElm, isIE ? 'table' : 'table,img,[data-mce-resize]')[0];
+        controlElm = dom.closest(controlElm, 'table,img,[data-mce-resize]')[0];
 
         if (isChildOrEqual(controlElm, rootElement)) {
           disableGeckoResize();
           startElm = selection.getStart(true);
 
           if (isChildOrEqual(startElm, controlElm) && isChildOrEqual(selection.getEnd(true), controlElm)) {
-            if (!isIE || (controlElm != startElm && startElm.nodeName !== 'IMG')) {
-              showResizeRect(controlElm);
-              return;
-            }
+            showResizeRect(controlElm);
+            return;
           }
         }
 
         hideResizeRect();
-      }
-
-      function attachEvent(elm, name, func) {
-        if (elm && elm.attachEvent) {
-          elm.attachEvent('on' + name, func);
-        }
-      }
-
-      function detachEvent(elm, name, func) {
-        if (elm && elm.detachEvent) {
-          elm.detachEvent('on' + name, func);
-        }
-      }
-
-      function resizeNativeStart(e) {
-        var target = e.srcElement,
-          pos, name, corner, cornerX, cornerY, relativeX, relativeY;
-
-        pos = target.getBoundingClientRect();
-        relativeX = lastMouseDownEvent.clientX - pos.left;
-        relativeY = lastMouseDownEvent.clientY - pos.top;
-
-        // Figure out what corner we are draging on
-        for (name in resizeHandles) {
-          corner = resizeHandles[name];
-
-          cornerX = target.offsetWidth * corner[0];
-          cornerY = target.offsetHeight * corner[1];
-
-          if (abs(cornerX - relativeX) < 8 && abs(cornerY - relativeY) < 8) {
-            selectedHandle = corner;
-            break;
-          }
-        }
-
-        // Remove native selection and let the magic begin
-        resizeStarted = true;
-
-        editor.onObjectResizeStart.dispatch(editor, selectedElm, selectedElm.clientWidth, selectedElm.clientHeight);
-
-        editor.getDoc().selection.empty();
-        showResizeRect(target, name, lastMouseDownEvent);
-      }
-
-      function preventDefault(e) {
-        if (e.preventDefault) {
-          e.preventDefault();
-        } else {
-          e.returnValue = false; // IE
-        }
-      }
-
-      function isWithinContentEditableFalse(elm) {
-        return hasContentEditableState(getContentEditableRoot(editor.getBody(), elm), 'false');
-      }
-
-      function nativeControlSelect(e) {
-        var target = e.srcElement;
-
-        if (isWithinContentEditableFalse(target)) {
-          preventDefault(e);
-          return;
-        }
-
-        if (target != selectedElm) {
-          editor.onObjectSelected.dispatch(editor, target);
-
-          detachResizeStartListener();
-
-          if (target.id.indexOf('mceResizeHandle') === 0) {
-            e.returnValue = false;
-            return;
-          }
-
-          if (target.nodeName == 'IMG' || target.nodeName == 'TABLE') {
-            hideResizeRect();
-            selectedElm = target;
-            attachEvent(target, 'resizestart', resizeNativeStart);
-          }
-        }
-      }
-
-      function detachResizeStartListener() {
-        detachEvent(selectedElm, 'resizestart', resizeNativeStart);
       }
 
       function unbindResizeHandleEvents() {
@@ -25352,89 +24177,8 @@
         }
       }
 
-      function controlSelect(elm) {
-        var ctrlRng;
-
-        if (!isIE) {
-          return;
-        }
-
-        ctrlRng = editableDoc.body.createControlRange();
-
-        try {
-          ctrlRng.addElement(elm);
-          ctrlRng.select();
-          return true;
-        } catch (ex) {
-          // Ignore since the element can't be control selected for example a P tag
-        }
-      }
-
-      function selectControl(editor, e) {
-        var target = e.target,
-          nodeName = target.nodeName;
-
-        if (!resizeStarted && /^(TABLE|IMG|HR)$/.test(nodeName) && !isWithinContentEditableFalse(target)) {
-          editor.selection.select(target, nodeName == 'TABLE');
-
-          // Only fire once since nodeChange is expensive
-          if (e.type == 'mousedown') {
-            editor.nodeChanged();
-          }
-        }
-      }
-
       editor.onInit.add(function (editor) {
-        if (isIE) {
-          // Hide the resize rect on resize and reselect the image
-          editor.onObjectResized.add(function (editor, e) {
-            if (e.target.nodeName != 'TABLE') {
-              hideResizeRect();
-              controlSelect(e.target);
-            }
-          });
-
-          attachEvent(rootElement, 'controlselect', nativeControlSelect);
-
-          editor.onMouseDown.add(function (editor, e) {
-            lastMouseDownEvent = e;
-          });
-        } else {
-          disableGeckoResize();
-
-          // Sniff sniff, hard to feature detect this stuff
-          if (ibis.isIE >= 11 || ibis.isIE12) {
-            // Needs to be click on Edge / WebKit to properly select images
-            editor.onClick.add(selectControl);
-
-            // Needs to be mousedown for drag/drop to work on IE 11
-            editor.onMouseDown.add(selectControl);
-
-            editor.dom.bind(rootElement, 'mscontrolselect', function (e) {
-              function delayedSelect(node) {
-                setTimeout(function () {
-                  editor.selection.select(node);
-                }, 0);
-              }
-
-              if (isWithinContentEditableFalse(e.target)) {
-                e.preventDefault();
-                delayedSelect(e.target);
-                return;
-              }
-
-              if (/^(TABLE|IMG|HR)$/.test(e.target.nodeName)) {
-                e.preventDefault();
-
-                // This moves the selection from being a control selection to a text like selection like in WebKit #6753
-                // TODO: Fix this the day IE works like other browsers without this nasty native ugly control selections.
-                if (e.target.tagName == 'IMG') {
-                  delayedSelect(e.target);
-                }
-              }
-            });
-          }
-        }
+        disableGeckoResize();
 
         var throttledUpdateResizeRect = debounce(function (e) {
           updateResizeRect(e);
@@ -25479,11 +24223,6 @@
 
       function destroy() {
         selectedElm = selectedElmGhost = null;
-
-        if (isIE) {
-          detachResizeStartListener();
-          detachEvent(rootElement, 'controlselect', nativeControlSelect);
-        }
       }
 
       return {
@@ -25491,7 +24230,6 @@
         showResizeRect: showResizeRect,
         hideResizeRect: hideResizeRect,
         updateResizeRect: updateResizeRect,
-        controlSelect: controlSelect,
         destroy: destroy
       };
     };
@@ -26101,10 +24839,6 @@
         self.lastFocusBookmark = null;
 
         if (node) {
-          if (!content && self.controlSelection.controlSelect(node)) {
-            return;
-          }
-
           idx = dom.nodeIndex(node);
           rng.setStart(node.parentNode, idx);
           rng.setEnd(node.parentNode, idx + 1);
@@ -27388,11 +26122,7 @@
         elm.type = 'text/javascript';
         elm.src = ibis._addVer(url);
 
-        // Add onload listener for non IE browsers since IE9
-        // fires onload event before the script is parsed and executed
-        if (!ibis.isIE || ibis.isIE11) {
-          elm.onload = done;
-        }
+        elm.onload = done;
 
         // Add onerror event will get fired on some browsers but not all of them
         elm.onerror = error;
@@ -30526,27 +29256,12 @@
   		 */
       postRender: function () {
         var self = this,
-          s = self.settings,
-          imgBookmark;
-
-        // In IE a large image that occupies the entire editor area will be deselected when a button is clicked, so
-        // need to keep the selection in case the selection is lost
-        if (ibis.isIE && self.editor) {
-          Event.add(self.id, 'mousedown', function () {
-            var nodeName = self.editor.selection.getNode().nodeName;
-            imgBookmark = nodeName === 'IMG' ? self.editor.selection.getBookmark() : null;
-          });
-        }
+          s = self.settings;
 
         Event.add(self.id, 'click', function (e) {
           Event.cancel(e);
 
           if (!self.isDisabled()) {
-            // restore the selection in case the selection is lost in IE
-            if (ibis.isIE && self.editor && imgBookmark !== null) {
-              self.editor.selection.moveToBookmark(imgBookmark);
-            }
-
             return s.onclick.call(s.scope, e);
           }
         });
@@ -33500,13 +32215,7 @@
         });
       },
 
-      storeSelection: function () {
-        // Store bookmark
-        if (ibis.isIE) {
-          this.editor.focus();
-          this.bookmark = this.editor.selection.getBookmark(1);
-        }
-      },
+      storeSelection: function () {},
 
       restoreSelection: function () {
         if (this.bookmark) {
@@ -36119,7 +34828,6 @@
       extend = ibis.extend,
       each = ibis.each,
       isGecko = ibis.isGecko,
-      isIE = ibis.isIE,
       is = ibis.is,
       ThemeManager = ibis.ThemeManager,
       PluginManager = ibis.PluginManager,
@@ -36654,21 +35362,6 @@
 
             // Use specified iframe height or the targets offsetHeight
             h = o.iframeHeight || e.offsetHeight;
-
-            // Store away the selection when it's changed to it can be restored later with a editor.focus() call
-            if (isIE) {
-              self.onInit.add(function (ed) {
-                ed.dom.bind(ed.getBody(), 'beforedeactivate keydown keyup', function () {
-                  ed.bookmark = ed.selection.getBookmark(1);
-                });
-              });
-
-              self.onNodeChange.add(function (ed) {
-                if (document.activeElement.id == ed.id + "_ifr") {
-                  ed.bookmark = ed.selection.getBookmark(1);
-                }
-              });
-            }
           }
 
           self.editorContainer = o.editorContainer;
@@ -37730,13 +36423,7 @@
        * @method hide
        */
       hide: function () {
-        var self = this,
-          doc = self.getDoc();
-
-        // Fixed bug where IE has a blinking cursor left from the editor
-        if (isIE && doc) {
-          doc.execCommand('SelectAll');
-        }
+        var self = this;
 
         // We must save before we hide so Safari doesn't crash
         self.save();
@@ -37914,14 +36601,9 @@
 
           // Check if forcedRootBlock is configured and that the block is a valid child of the body
           if (forcedRootBlockName && self.schema.isValidChild(body.nodeName.toLowerCase(), forcedRootBlockName.toLowerCase())) {
-            if (isIE) {
-              // IE renders BR elements in blocks so lets just add an empty block
-              content = '<' + forcedRootBlockName + '></' + forcedRootBlockName + '>';
-            } else {
-              content = '<' + forcedRootBlockName + '><br data-mce-bogus="1"></' + forcedRootBlockName + '>';
-            }
-          } else if (!isIE) {
-            // We need to add a BR when forced_root_block is disabled on non IE browsers to place the caret
+            content = '<' + forcedRootBlockName + '><br data-mce-bogus="1"></' + forcedRootBlockName + '>';
+          } else {
+            // We need to add a BR when forced_root_block is disabled to place the caret
             content = '<br data-mce-bogus="1">';
           }
 
@@ -38255,16 +36937,10 @@
        */
       remove: function () {
         var self = this,
-          elm = self.getContainer(),
-          doc = self.getDoc();
+          elm = self.getContainer();
 
         if (!self.removed) {
           self.removed = 1; // Cancels post remove event execution
-
-          // Fixed bug where IE has a blinking cursor left from the editor
-          if (isIE && doc) {
-            doc.execCommand('SelectAll');
-          }
 
           // We must save before we hide so Safari doesn't crash
           self.save();
@@ -40764,13 +39440,10 @@
             if (node && node.nodeType == 3) {
               rng.setStart(node, node.nodeValue.length);
 
-              // TODO: Why can't we normalize on IE
-              if (!ibis.isIE) {
-                node2 = marker.nextSibling;
-                if (node2 && node2.nodeType == 3) {
-                  node.appendData(node2.data);
-                  node2.parentNode.removeChild(node2);
-                }
+              node2 = marker.nextSibling;
+              if (node2 && node2.nodeType == 3) {
+                node.appendData(node2.data);
+                node2.parentNode.removeChild(node2);
               }
             } else {
               // If the previous sibling isn't a text node or doesn't exist set the selection before the marker node
@@ -40885,7 +39558,9 @@
           anchor = dom.getParent(selection.getNode(), 'a');
 
           // Spaces are never valid in URLs and it's a very common mistake for people to make so we fix it here.
-          value.href = value.href.replace(' ', '%20');
+          if (value.href) {
+            value.href = value.href.replace(/ /g, '%20');
+          }
 
           // Remove existing links if there could be child links or that the href isn't specified
           if (!anchor || !value.href) {
@@ -41781,7 +40456,7 @@
       createDropMenu: function (id, s, cc) {
         var self = this,
           ed = self.editor,
-          c, bm, cls;
+          c, cls;
 
         s = extend({
           'class': 'mceDropDown',
@@ -41810,22 +40485,6 @@
             };
           }
         });
-
-        // Fix for bug #1897785, #1898007
-        if (ibis.isIE) {
-          c.onShowMenu.add(function () {
-            // IE 8 needs focus in order to store away a range with the current collapsed caret location
-            ed.focus();
-            bm = ed.selection.getBookmark(1);
-          });
-
-          c.onHideMenu.add(function () {
-            if (bm) {
-              ed.selection.moveToBookmark(bm);
-              bm = 0;
-            }
-          });
-        }
 
         ed.onRemove.add(function () {
           c.destroy();
@@ -42311,10 +40970,6 @@
 
         if (!s.onclick) {
           s.onclick = function (v) {
-            if (ibis.isIE) {
-              bm = ed.selection.getBookmark(1);
-            }
-
             ed.execCommand(s.cmd, s.ui || false, v || s.value);
           };
         }
@@ -49049,11 +47704,6 @@
           return handleEnter(ed);
         }
       });
-
-      // Internet Explorer has built-in automatic linking for most cases
-      if (ibis.isIE) {
-        return;
-      }
 
       ed.onKeyPress.add(function (ed, e) {
         if (e.which == 41) {
