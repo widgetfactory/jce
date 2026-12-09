@@ -2179,6 +2179,12 @@ class Browser
             throw new \InvalidArgumentException('Upload Failed: The file name is invalid.');
         }
 
+        // validate extension after event handler
+        if (!empty($allowed) && !in_array(Utility::getExtension($name, true), $allowed)) {
+            @unlink($file['tmp_name']);
+            throw new \InvalidArgumentException(Text::_('WF_MANAGER_UPLOAD_INVALID_EXT_ERROR'));
+        }
+
         try {
             Utility::checkPath($name);
         } catch (\InvalidArgumentException $e) {
