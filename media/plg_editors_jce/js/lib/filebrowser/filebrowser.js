@@ -1931,10 +1931,12 @@
                                 self._trigger('onUploadFile', null, file);
 
                             }).on('uploadwidget:uploadstart', function (e, file) {
-                                // add file specific upload data
-                                file.data = $(':input[name]:enabled', file.element).map(function () {
-                                    return { name: this.name, value: this.value };
-                                });
+                                // add file specific upload data, kept for a retry as the fields are disabled
+                                if (!file.data) {
+                                    file.data = $(':input[name]:enabled', file.element).map(function () {
+                                        return { name: this.name, value: this.value };
+                                    });
+                                }
 
                                 // disable fields
                                 $(':input[name]:enabled', file.element).prop('disabled', true);

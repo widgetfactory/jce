@@ -255,6 +255,14 @@
         },
 
         _onStart: function (file) {
+            // a retry of a failed file
+            if ($(file.element).hasClass('queue-item-error')) {
+                $(file.element).removeClass('queue-item-error').children('.uk-alert').remove();
+                $('.uk-progress', file.element).show();
+
+                this.errors--;
+            }
+
             this._trigger('uploadstart', file);
             $(file.element).addClass('queue-item-loading').find('input[type="text"]').prop('disabled', true);
         },
