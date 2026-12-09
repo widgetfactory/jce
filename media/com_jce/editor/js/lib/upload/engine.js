@@ -596,8 +596,11 @@
         uploadFilesInBlocks: function (files, blockSize) {
             var self = this;
 
+            // a failed file stays in the queue, so work from a copy
+            var queue = files.slice();
+
             function uploadFile(file) {
-                return new Promise((resolve, reject) => {
+                return new Promise((resolve) => {
                     self.fire('uploadstart', file);
 
                     self.upload(file, function successCallback(response) {
@@ -605,31 +608,25 @@
 
                         self.removeFile(file);
                     }, function errorCallback(error) {
-                        reject(error);
+                        // a failed file must not stop the rest of the queue
+                        resolve(error);
                     });
                 });
             }
 
             function uploadNextBlock() {
                 // If there are no files left, return to stop the process
-                if (files.length === 0) {
+                if (queue.length === 0) {
                     self.fire("allcomplete");
                     return;
                 }
 
-                // Calculate the current block size
-                var currentBlockSize = Math.min(blockSize, files.length);
+                // Get the next block of files
+                var block = queue.splice(0, blockSize);
 
-                // Get the current block of files
-                var block = files.slice(0, currentBlockSize);// Always take from the start of the array
-                var uploadPromises = block.map(uploadFile);
-
-                Promise.all(uploadPromises).then(() => {
+                Promise.all(block.map(uploadFile)).then(() => {
                     // Recursively call to upload the next block
                     setTimeout(uploadNextBlock, 500);
-                    // eslint-disable-next-line dot-notation
-                }).catch((error) => {
-                    console.error('An error occurred while uploading:', error);
                 });
             }
 
