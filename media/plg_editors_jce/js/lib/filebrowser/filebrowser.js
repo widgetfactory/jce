@@ -1958,7 +1958,8 @@
                         },
                         upload: function () {
                             // get form data
-                            var serialized = $(':input[name]:enabled', '#upload-body').map(function () {
+                            // queue item fields are sent with their own file, see uploadstart
+                            var serialized = $(':input[name]:enabled', '#upload-body').not('#upload-queue :input').map(function () {
                                 return { name: this.name, value: this.value };
                             });
 
