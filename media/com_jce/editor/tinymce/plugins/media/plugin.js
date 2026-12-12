@@ -728,6 +728,32 @@
         });
     }
 
+    // a nested object must be a supported media object, an embed is only kept as the fallback of an object
+    function validateNestedObject(editor, node, context) {
+        if (isNonEditable(editor, node)) {
+            return true;
+        }
+
+        if (node.name === 'embed') {
+            var parent = node.parent;
+
+            // the parent object is checked on its own, so the embed goes with it if that fails
+            return !!parent && (parent.name === 'object' || (context === 'object' && !parent.parent));
+        }
+
+        if (!isValidElement(editor, 'object')) {
+            return false;
+        }
+
+        var src = node.attr('data') || node.attr('src') || '';
+
+        if (!src || !isSupportedUrl(editor, 'object', src)) {
+            return false;
+        }
+
+        return isSupportedMedia(editor, src, node.attr('type') || '', 'object') === 'object';
+    }
+
     var sanitize = function (editor, html, context) {
         // parse in context so media children, eg: <param />, are not removed as invalid
         var frag = new DomParser(sanitizeSettings, sanitizeSchema).parse(html, { context: context || 'div' });
@@ -756,6 +782,15 @@
                 }
 
                 updateSandbox(editor, node);
+            }
+
+            if (node.name === 'object' || node.name === 'embed') {
+                // nested object and embed elements must pass the same checks as top-level ones
+                if (validateNestedObject(editor, node, context) === false) {
+                    node.remove();
+
+                    return;
+                }
             }
         });
 
@@ -1373,6 +1408,11 @@
                     inner.value = sanitize(editor, child.value, tag);
                     elm.append(inner);
                 } else {
+                    // an embed is only restored as the fallback of an object
+                    if (child.name === 'embed' && tag !== 'object') {
+                        return;
+                    }
+
                     var inner = new Node(child.name, 1);
 
                     // short ended for <embed />, <param /> and <source />
