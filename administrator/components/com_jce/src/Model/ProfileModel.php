@@ -222,14 +222,19 @@ class ProfileModel extends AdminModel
 
         array_walk($config, function (&$value, $key) {
             if (ArrayHelper::is_associative_array($value)) {
+                // legacy keys only fill gaps, current adapter values win
                 if (array_key_exists('popups', $value)) {
-                    $value['lightbox'] = $value['popups'];
+                    if (is_array($value['popups'])) {
+                        $value['lightbox'] = array_merge($value['popups'], (array) ($value['lightbox'] ?? []));
+                    }
 
                     unset($value['popups']);
                 }
 
                 if (array_key_exists('aggregator', $value)) {
-                    $value['media'] = $value['aggregator'];
+                    if (is_array($value['aggregator'])) {
+                        $value['media'] = array_merge($value['aggregator'], (array) ($value['media'] ?? []));
+                    }
 
                     unset($value['aggregator']);
                 }
