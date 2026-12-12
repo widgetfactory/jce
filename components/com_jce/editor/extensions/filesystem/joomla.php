@@ -514,6 +514,9 @@ class WFJoomlaFileSystem extends WFFileSystem
         $path = $this->toAbsolute(rawurldecode($file));
         $url = WFUtility::makePath($this->getBaseUrl(), rawurldecode($file));
 
+        // check path does not fall within a restricted folder
+        $this->checkRestrictedDirectory($path);
+
         $date = @filemtime($path);
         $size = @filesize($path);
 
@@ -575,15 +578,30 @@ class WFJoomlaFileSystem extends WFFileSystem
         // "$", "&", "+") that the listing now permits. See WFUtility::checkName().
         WFUtility::checkName($path);
 
-        foreach ($this->restricted as $name) {
-            $restricted = rtrim($this->toAbsolute($name), '/') . '/';
+        // compare a canonical form, eg: /site/./tmp, /site//tmp and /site/TMP are all /site/tmp
+        $path = self::canonicalPath($path);
 
-            if (strpos(rtrim($path, '/') . '/', $restricted) === 0) {
+        foreach ($this->restricted as $name) {
+            $restricted = self::canonicalPath($this->toAbsolute($name));
+
+            if (strpos($path . '/', $restricted . '/') === 0) {
                 throw new Exception('Access to the target directory is restricted');
             }
         }
 
         return true;
+    }
+
+    // lower case, single slashes, no "." segments or trailing slash
+    private static function canonicalPath($path)
+    {
+        $parts = explode('/', WFUtility::cleanPath($path));
+
+        $parts = array_filter($parts, function ($part) {
+            return $part !== '.';
+        });
+
+        return rtrim(strtolower(implode('/', $parts)), '/');
     }
 
     /**
