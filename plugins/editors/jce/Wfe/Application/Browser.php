@@ -348,7 +348,7 @@ class Browser
 
         // file url relative to site root
         if ($filesystem->is_file($path)) {
-            return dirname($path);
+            return Utility::mb_dirname($path);
         }
 
         return '';
