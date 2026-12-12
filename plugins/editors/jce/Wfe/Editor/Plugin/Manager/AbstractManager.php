@@ -591,7 +591,7 @@ class AbstractManager extends \Wfe\Editor\Plugin\AbstractPlugin
         $filetypes = Utility::formatFileTypesList('list', $filetypes);
 
         $filesystem = $this->getFilesystem(array(
-            'upload_conflict'   => $this->getParam('editor.upload_conflict', 'overwrite'),
+            'upload_conflict'   => $this->getParam('editor.upload_conflict', 'unique'),
             'upload_suffix'     => $this->getParam('editor.upload_suffix', '_copy'),
             'filetypes'         => $filetypes
         ));

@@ -979,7 +979,7 @@ class Joomla extends \Wfe\Adapter\Plugin\Filesystem\AbstractFilesystem
     protected function resolveFilenameConflict($destination, $name, $createCopy = false)
     {
         // get overwrite state
-        $conflict = $this->getConfig('upload_conflict', 'overwrite');
+        $conflict = $this->getConfig('upload_conflict', 'unique');
 
         // get suffix
         $suffix = $this->getConfig('upload_suffix', '_copy');
