@@ -464,7 +464,7 @@ class WFJoomlaFileSystem extends WFFileSystem
 
         // file url relative to site root
         if ($this->is_file($path)) {
-            return dirname($path);
+            return WFUtility::mb_dirname($path);
         }
 
         return '';
@@ -578,7 +578,12 @@ class WFJoomlaFileSystem extends WFFileSystem
         // "$", "&", "+") that the listing now permits. See WFUtility::checkName().
         WFUtility::checkName($path);
 
-        // compare a canonical form, eg: /site/./tmp, /site//tmp and /site/TMP are all /site/tmp
+        // no "." segments
+        if (preg_match('#(^|/)\.(/|$)#', WFUtility::cleanPath($path))) {
+            throw new Exception('Invalid path');
+        }
+
+        // compare a canonical form, eg: /site//tmp and /site/TMP are both /site/tmp
         $path = self::canonicalPath($path);
 
         foreach ($this->restricted as $name) {
@@ -592,16 +597,10 @@ class WFJoomlaFileSystem extends WFFileSystem
         return true;
     }
 
-    // lower case, single slashes, no "." segments or trailing slash
+    // lower case, single slashes, no trailing slash
     private static function canonicalPath($path)
     {
-        $parts = explode('/', WFUtility::cleanPath($path));
-
-        $parts = array_filter($parts, function ($part) {
-            return $part !== '.';
-        });
-
-        return rtrim(strtolower(implode('/', $parts)), '/');
+        return rtrim(strtolower(WFUtility::cleanPath($path)), '/');
     }
 
     /**

@@ -364,7 +364,7 @@ class WFFileBrowser extends CMSObject
 
         // file url relative to site root
         if ($filesystem->is_file($path)) {
-            return dirname($path);
+            return WFUtility::mb_dirname($path);
         }
 
         return '';
