@@ -728,15 +728,18 @@ class WFFileBrowser extends CMSObject
         $store = $this->getDirectoryStore();
 
         if (empty($prefix)) {
-            // no prefix, so return the default store
+            $path   = trim($path, '/');
+            $length = -1;
+
+            // no prefix, so use the closest store that contains the path
             foreach ($store as $key => $value) {
                 $root = trim($value['path'], '/');
 
-                // is this path the store root or inside it?
-                if ($path === $root || WFUtility::safe_strpos($path, $root . '/') === 0) {
-                    // set the prefix to the store key
-                    $prefix = $key;
-                    break;
+                if ($root === '' || $path === $root || WFUtility::safe_strpos($path, $root . '/') === 0) {
+                    if (WFUtility::safe_strlen($root) > $length) {
+                        $prefix = $key;
+                        $length = WFUtility::safe_strlen($root);
+                    }
                 }
             }
         }
@@ -961,7 +964,12 @@ class WFFileBrowser extends CMSObject
         $allowFilters = [];
         $denyFilters = [];
 
-        $store = $this->getPathFromDirectoryStore($path);
+        // filters are relative to the store that contains the path
+        $store = $this->getDirectoryStoreFromPath($path);
+
+        if (empty($store)) {
+            return false;
+        }
 
         // Categorize filters into allow and deny lists
         foreach ($filters as $filter) {
@@ -1312,6 +1320,11 @@ class WFFileBrowser extends CMSObject
             // get the store array from the complex source path, eg: prefix:path
             $store = $this->getPathFromDirectoryStore($path);
 
+            // unknown prefix
+            if (!is_array($store)) {
+                return $result;
+            }
+
             // extract the path from the complex source path, eg: prefix:path
             $path = $this->extractPath($path);
 
@@ -1656,14 +1669,14 @@ class WFFileBrowser extends CMSObject
                 });
             }
         } else {
-            // get the store array from the complex source path, eg: prefix:path
+            // resolve to a path inside the profile's directories, eg: prefix:stories => images/stories
+            try {
+                $path = $this->resolvePath($path);
+            } catch (InvalidArgumentException $e) {
+                return array('label' => $label, 'folders' => $folders);
+            }
+
             $store = $this->getDirectoryStoreFromPath($path);
-
-            // extract the path from the complex source path, eg: prefix:path
-            $path = $this->extractPath($path);
-
-            // make the source relative to the store path, eg: stories => images/stories
-            $path = WFUtility::makePath($store['path'], $path);
 
             // get source dir from path eg: images/stories/fruit.jpg = images/stories
             $source = $this->getSourceDir($path);
