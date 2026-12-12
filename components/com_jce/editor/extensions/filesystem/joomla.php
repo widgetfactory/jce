@@ -911,7 +911,7 @@ class WFJoomlaFileSystem extends WFFileSystem
     protected function resolveFilenameConflict($destination, $name, $createCopy = false)
     {
         // get overwrite state
-        $conflict = $this->get('upload_conflict', 'overwrite');
+        $conflict = $this->get('upload_conflict', 'unique');
 
         // get suffix
         $suffix = $this->get('upload_suffix', '_copy');

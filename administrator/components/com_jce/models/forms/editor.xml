@@ -116,7 +116,7 @@
 
             <field name="max_size" class="input-small" hint="1024" max="" type="uploadmaxsize" step="128" default="" label="WF_PARAM_UPLOAD_SIZE" description="WF_PARAM_UPLOAD_SIZE_DESC" />
 
-            <field name="upload_conflict" type="list" default="overwrite" label="WF_PARAM_UPLOAD_EXISTS" description="WF_PARAM_UPLOAD_EXISTS_DESC">
+            <field name="upload_conflict" type="list" default="unique" label="WF_PARAM_UPLOAD_EXISTS" description="WF_PARAM_UPLOAD_EXISTS_DESC">
                 <option value="unique">WF_PARAM_UPLOAD_EXISTS_UNIQUE</option>
                 <option value="overwrite">WF_PARAM_UPLOAD_EXISTS_OVERWRITE</option>
             </field>
