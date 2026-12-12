@@ -488,16 +488,19 @@ class Browser
      *
      * If the path is in "id:relative" form, it resolves the prefix to its
      * corresponding directory store root and appends the relative portion.
-     * If the path is simple, it is returned unchanged.
+     * A simple path is used unchanged. Either way the result must be inside
+     * one of the profile's directories.
      *
      * Examples:
      *   abcdef...1234:foo/bar → images/foo/bar
      *   abcdef...1234:        → images
-     *   foo/bar               → foo/bar (no change)
+     *   images/foo/bar        → images/foo/bar (no change)
      *
      * @param   string  $path  The path to resolve.
      *
-     * @return  string  The resolved absolute path or the input if simple.
+     * @return  string  The resolved path.
+     *
+     * @throws  \InvalidArgumentException  If the prefix is unknown or the path is outside the profile's directories.
      */
     public function resolvePath($path)
     {
@@ -505,24 +508,49 @@ class Browser
             return '';
         }
 
-        // check for complex path
-        if ($this->isComplexPath($path) === false) {
-            // no prefix so return the path as is
-            return $path;
-        }
+        if ($this->isComplexPath($path)) {
+            // get the store array from the complex source path, eg: prefix:path
+            $store = $this->getDirectoryStoreFromPath($path);
 
-        // get the store array from the complex source path, eg: prefix:path
-        $store = $this->getDirectoryStoreFromPath($path);
-
-        if ($store) {
-            // extract the path from the complex source path, eg: prefix:path
-            $path = $this->extractPath($path);
+            if (empty($store)) {
+                throw new \InvalidArgumentException('Invalid path');
+            }
 
             // make the source relative to the store path, eg: stories => images/stories
-            $path = Utility::makePath($store['path'], $path);
+            $path = Utility::makePath($store['path'], $this->extractPath($path));
+        }
+
+        // check the resolved path, a simple path is used as is
+        Utility::checkPath($path);
+
+        if (!$this->isInDirectoryStore($path)) {
+            throw new \InvalidArgumentException('Access to the target directory is restricted');
         }
 
         return $path;
+    }
+
+    /**
+     * Check a resolved path is one of the profile's directories, or inside one.
+     *
+     * @param string $path The resolved path, eg: images/stories
+     *
+     * @return bool
+     */
+    private function isInDirectoryStore($path)
+    {
+        $path = trim($path, '/');
+
+        foreach ($this->getDirectoryStore() as $store) {
+            $root = trim($store['path'], '/');
+
+            // an empty root is the filesystem root
+            if ($root === '' || $path === $root || StringHelper::safe_strpos($path, $root . '/') === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -707,8 +735,10 @@ class Browser
         if (empty($prefix)) {
             // no prefix, so return the default store
             foreach ($store as $key => $value) {
-                // is this path with the default store?
-                if (StringHelper::safe_strpos($path, $value['path']) === 0) {
+                $root = trim($value['path'], '/');
+
+                // is this path the store root or inside it?
+                if ($path === $root || StringHelper::safe_strpos($path, $root . '/') === 0) {
                     // set the prefix to the store key
                     $prefix = $key;
                     break;
@@ -1761,8 +1791,12 @@ class Browser
                 $id = trim($folder['id'], '/');
 
                 if ($treedir) {
-                    // resolve $treedir
-                    $resolved = $this->resolvePath($treedir);
+                    // resolve $treedir, a path outside the store opens nothing
+                    try {
+                        $resolved = $this->resolvePath($treedir);
+                    } catch (\InvalidArgumentException $e) {
+                        $resolved = '';
+                    }
 
                     // check if the folder is open, ie: the path matches the current directory
                     $open = (bool) preg_match('#' . preg_quote($folder['path']) . '\b#', $resolved);
@@ -2757,7 +2791,11 @@ class Browser
      */
     public function is_file($file)
     {
-        $path = $this->resolvePath($file);
+        try {
+            $path = $this->resolvePath($file);
+        } catch (\InvalidArgumentException $e) {
+            return false;
+        }
 
         return $this->getFileSystem()->is_file($path);
     }
@@ -2770,7 +2808,11 @@ class Browser
      */
     public function is_dir($path)
     {
-        $path = $this->resolvePath($path);
+        try {
+            $path = $this->resolvePath($path);
+        } catch (\InvalidArgumentException $e) {
+            return false;
+        }
 
         return $this->getFileSystem()->is_dir($path);
     }

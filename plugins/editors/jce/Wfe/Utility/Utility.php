@@ -319,7 +319,8 @@ abstract class Utility
     {
         $path = urldecode($path);
 
-        if (preg_match('#(^|/)\.\.(/|$)#', $path)) {
+        // "." and ".." segments, including after a "prefix:"
+        if (preg_match('#(^|[/:])\.{1,2}(/|$)#', $path)) {
             throw new \InvalidArgumentException('Invalid path traversal');
         }
 
