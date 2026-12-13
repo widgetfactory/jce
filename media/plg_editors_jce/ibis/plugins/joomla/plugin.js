@@ -14,7 +14,17 @@
     function ckPageBuilderFix(ed) {
         var ckModal = DOM.select('.modal[id^="ckeditor_"][id$="_modal"]');
 
+        // the hidden sample editor uses the templates as they are
+        if (ed.id === 'ckeditor') {
+            return;
+        }
+
         each(ckModal, function (modal) {
+            // already cloned for this editor
+            if (DOM.get(modal.id.replace('ckeditor_', `${ed.id}_`))) {
+                return;
+            }
+
             var newModal = modal.cloneNode(true);
 
             var id = newModal.id;
@@ -41,12 +51,8 @@
             // update instances of ckeditor with editor id, eg: instance.setText('ckeditor')
             newModal.innerHTML = newModal.innerHTML.replace(/'ckeditor'/g, `'${ed.id}'`);
 
-            // replace modal
             document.body.appendChild(newModal);
-            // re-initialise modal
             Joomla.initialiseModal(newModal);
-
-            DOM.remove(modal);
         });
     }
 
@@ -92,7 +98,8 @@
                         href = href.replace(/(e_name|editor)=([\w_]+)/gi, '$1=' + ed.id);
                     }
 
-                    plg.id = plg.id.replace(/(__jce__|ckeditor)/gi, ed.id);
+                    // button objects are shared by all editors, so don't change plg.id
+                    var modalId = plg.id.replace(/(__jce__|ckeditor)/gi, ed.id) + '_modal';
 
                     var item = menu.add({
                         id: ed.dom.uniqueId(),
@@ -145,7 +152,7 @@
                             if (href) {
                                 if (plg.bsModal) {
                                     // bootsrap modal in Joomla 4+
-                                    var modal = DOM.get(plg.id + '_modal');
+                                    var modal = DOM.get(modalId);
 
                                     if (modal) {
                                         modal.open();
