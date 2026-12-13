@@ -2478,8 +2478,10 @@ class Browser
 
         $allowed = (array) $this->getFileTypes('array');
 
-        // check for extension in destination name
-        if (Utility::validateFileName(Utility::mb_basename($destination), $allowed) === false) {
+        // check for extension in destination name, a directory store root resolves with a trailing slash
+        $folder = Utility::mb_basename(rtrim($destination, '/'));
+
+        if ($folder !== '' && Utility::validateFileName($folder, $allowed) === false) {
             throw new \InvalidArgumentException('Copy Failed: The file name is invalid.');
         }
 
@@ -2578,8 +2580,10 @@ class Browser
 
         $allowed = (array) $this->getFileTypes('array');
 
-        // check for extension in destination name
-        if (Utility::validateFileName(Utility::mb_basename($destination), $allowed) === false) {
+        // check for extension in destination name, a directory store root resolves with a trailing slash
+        $folder = Utility::mb_basename(rtrim($destination, '/'));
+
+        if ($folder !== '' && Utility::validateFileName($folder, $allowed) === false) {
             throw new \InvalidArgumentException('Move Failed: The file name is invalid.');
         }
 
