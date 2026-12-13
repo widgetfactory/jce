@@ -95,6 +95,9 @@ tinyMCE.onAddEditor.add(function (mgr, editor) {
     }
 
     editor.editorXtdButtons = function (button) {
+        // target this editor, not whichever was registered first
+        mgr.setActive(editor);
+        JoomlaEditor.setActive(JceEditor);
         JceEditor.editorButton(button);
     };
 });
