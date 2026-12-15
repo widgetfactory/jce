@@ -426,7 +426,7 @@
 
         if (provider === 'youtube') {
             var src = value.replace(/youtu(\.)?be([^\/]+)?\/(.+)/, function (a, b, c, d) {
-                d = d.replace(/(watch\?v=|v\/|embed\/)/, '');
+                d = d.replace(/(watch\?v=|v\/|embed\/|live\/|shorts\/)/, '');
 
                 if (b && !c) {
                     c = '.com';
@@ -2035,7 +2035,6 @@
      * is derivative of works licensed under the GNU General Public License or
      * other free or open source software licenses.
      */
-
 
     ibis.PluginManager.add('media', function (ed, url) {
         var custom_sandbox_iframes_exclusions = ed.getParam('media_iframes_sandbox_exclusions');

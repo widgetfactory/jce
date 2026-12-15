@@ -139,7 +139,7 @@ WfMediaAdapter.add('youtube', {
 
         // process src
         src = src.replace(/youtu(\.)?be([^\/]+)?\/(.+)/, function (a, b, c, d) {
-            d = d.replace(/(watch\?v=|v\/|embed\/|live\/)/, '');
+            d = d.replace(/(watch\?v=|v\/|embed\/|live\/|shorts\/)/, '');
 
             if (b && !c) {
                 c = '.com';
@@ -276,7 +276,7 @@ WfMediaAdapter.add('youtube', {
         if (u.query.v) {
             id = u.query.v;
         } else {
-            var s = /\/?(embed|live|v)?\/([\w-]+)\b/.exec(u.path);
+            var s = /\/?(embed|live|shorts|v)?\/([\w-]+)\b/.exec(u.path);
 
             if (s && Array.isArray(s)) {
                 id = s.pop();

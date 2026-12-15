@@ -271,7 +271,7 @@ function getMediaProps(ed, data, provider) {
 
     if (provider === 'youtube') {
         var src = value.replace(/youtu(\.)?be([^\/]+)?\/(.+)/, function (a, b, c, d) {
-            d = d.replace(/(watch\?v=|v\/|embed\/)/, '');
+            d = d.replace(/(watch\?v=|v\/|embed\/|live\/|shorts\/)/, '');
 
             if (b && !c) {
                 c = '.com';
