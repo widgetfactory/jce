@@ -8605,10 +8605,7 @@
   	if (null != t) {
   		var e, n, i, u, a = [], f = !0, o = !1;
   		try {
-  			if (i = (t = t.call(r)).next, 0 === l) {
-  				if (Object(t) !== t) return;
-  				f = !1;
-  			} else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
+  			if (i = (t = t.call(r)).next, 0 === l) ; else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
   		} catch (r) {
   			o = !0, n = r;
   		} finally {
@@ -11152,6 +11149,7 @@
    * DOMPurify v3.x (c) Cure53 — licensed under MPL-2.0 (compatible with GPL-2+).
    * See https://github.com/cure53/DOMPurify/blob/main/LICENSE
    */
+
 
   /**
    * Copyright (c) 2025 Ryan Demmer
@@ -16847,9 +16845,6 @@
       var parents = [];
 
       for (node = node.parentNode; node != rootNode; node = node.parentNode) {
-        if (predicate && predicate(node)) {
-          break;
-        }
 
         parents.push(node);
       }
@@ -19872,6 +19867,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   const internalHtmlMimeType = internalHtmlMime();
 
   var clipboardData = {
@@ -19916,11 +19912,11 @@
 
   var FakeClipboard = /*#__PURE__*/Object.freeze({
     __proto__: null,
-    hasData: hasData,
+    clearData: clearData,
     getData: getData$1,
     getTimestamp: getTimestamp,
-    setData: setData,
-    clearData: clearData
+    hasData: hasData,
+    setData: setData
   });
 
   /**
@@ -19932,6 +19928,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var noop = function () { };
 
@@ -20244,7 +20241,7 @@
   }
 
   function processStylesheets(content, embed_stylesheet) {
-    var div = DOM.create('div', {}, content), styles = {}, css = '';
+    var div = DOM.create('div', {}, content), styles = {};
 
     styles = ibis.extend(styles, parseCSS(content));
 
@@ -20264,16 +20261,10 @@
         return true;
       }
       
-      if (!embed_stylesheet) {
+      {
         DOM.setStyles(DOM.select(selector, div), value.styles);
-      } else {
-        css += value.text;
       }
     });
-
-    if (css) {
-      div.prepend(DOM.create('style', { type: 'text/css' }, css));
-    }
 
     content = div.innerHTML;
 
@@ -20690,6 +20681,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var each$4 = ibis.each,
       Schema = ibis.html.Schema,
@@ -21628,6 +21620,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   var each$3 = ibis.each;
 
   function preProcess(editor, o) {
@@ -22040,6 +22033,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var each$2 = ibis.each,
       VK = ibis.VK,
@@ -22714,6 +22708,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   var RangeUtils = ibis.dom.RangeUtils, Delay = ibis.util.Delay;
 
   var getCaretRangeFromEvent = function (editor, e) {
@@ -23111,6 +23106,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var Dispatcher = ibis.util.Dispatcher;
 
@@ -23761,7 +23757,7 @@
 
         timer = setTimeout(function () {
           callback.apply(this, args);
-        }, time || 0);
+        }, 0);
       };
 
       func.stop = function () {
@@ -43285,7 +43281,7 @@
             }
 
             // Never split block elements if the format is mixed
-            if (split && (!format.mixed || !isBlock(formatRoot))) {
+            if ((!format.mixed || !isBlock(formatRoot))) {
               container = dom.split(formatRoot, container);
             }
 
@@ -43300,7 +43296,7 @@
         }
 
         function splitToFormatRoot(container) {
-          return wrapAndSplit(findFormatRoot(container), container, container, true);
+          return wrapAndSplit(findFormatRoot(container), container, container);
         }
 
         function unwrap(start) {
@@ -43324,6 +43320,19 @@
           return out;
         }
 
+        // Innermost first/last descendant of a node, skipping bookmarks and whitespace
+        function findEdgeLeaf(node, start) {
+          var child = node[start ? 'firstChild' : 'lastChild'];
+
+          for (; child; child = child[start ? 'nextSibling' : 'previousSibling']) {
+            if (!isBookmarkNode(child) && !isWhiteSpaceNode(child) && !isCaretNode(child)) {
+              return findEdgeLeaf(child, start);
+            }
+          }
+
+          return node;
+        }
+
         function removeRngStyle(rng) {
           var startContainer, endContainer;
           var commonAncestorContainer = rng.commonAncestorContainer;
@@ -43333,6 +43342,15 @@
           if (format.split) {
             startContainer = getContainer(rng, TRUE);
             endContainer = getContainer(rng);
+
+            // Narrow an inline end that contains the other end, so splitting one end can't move or detach the other
+            if (!isBlock(endContainer) && dom.isChildOf(startContainer, endContainer)) {
+              endContainer = findEdgeLeaf(endContainer, false);
+            }
+
+            if (!isBlock(startContainer) && dom.isChildOf(endContainer, startContainer)) {
+              startContainer = findEdgeLeaf(startContainer, true);
+            }
 
             if (startContainer != endContainer) {
               // WebKit will render the table incorrectly if we wrap a TH or TD in a SPAN
@@ -43359,23 +43377,30 @@
               // since splitting the start removes its format root from the DOM. If that
               // format root is the end container, the range end would point at a detached
               // node and the walk below would run to the end of the document.
-              startContainer = wrap(startContainer, 'span', {
-                id: '_start',
-                'data-mce-type': 'bookmark'
-              });
+              try {
+                startContainer = wrap(startContainer, 'span', {
+                  id: '_start',
+                  'data-mce-type': 'bookmark'
+                });
 
-              endContainer = wrap(endContainer, 'span', {
-                id: '_end',
-                'data-mce-type': 'bookmark'
-              });
+                endContainer = wrap(endContainer, 'span', {
+                  id: '_end',
+                  'data-mce-type': 'bookmark'
+                });
 
-              // Split start/end
-              splitToFormatRoot(startContainer);
-              splitToFormatRoot(endContainer);
+                // Split start/end
+                splitToFormatRoot(startContainer);
+                splitToFormatRoot(endContainer);
 
-              // Unwrap start/end to get real elements again
-              startContainer = unwrap(TRUE);
-              endContainer = unwrap();
+                // Unwrap start/end to get real elements again
+                startContainer = unwrap(TRUE);
+                endContainer = unwrap();
+              } finally {
+                // Never leave split bookmarks behind, a later remove would pick them up
+                each(dom.select('span[id="_start"],span[id="_end"]'), function (node) {
+                  dom.remove(node, true);
+                });
+              }
             } else {
               startContainer = endContainer = splitToFormatRoot(startContainer);
             }
@@ -47895,7 +47920,7 @@
   })();
 
   function split(str, delim) {
-      return (str || '').split(delim || ',');
+      return (str || '').split(',');
   }
 
   // list of HTML tags
@@ -48679,7 +48704,7 @@
                       html.push('>');
 
                       for (let child of Array.from(node.childNodes)) {
-                          html.push(sanitizeNode(editor, child, raw));
+                          html.push(sanitizeNode(editor, child));
                       }
 
                       html.push('</', tagName, '>');
@@ -48690,7 +48715,7 @@
 
               case 3: {
                   var text = node.nodeValue;
-                  text = raw ? text : editor.dom.encode(text, true);
+                  text = editor.dom.encode(text, true);
                   html.push(text);
                   break;
               }
@@ -48724,7 +48749,7 @@
           }
 
           // text is encoded, otherwise an entity such as &lt;img&gt; becomes markup
-          return sanitizeNode(editor, doc.documentElement, false);
+          return sanitizeNode(editor, doc.documentElement);
       }
 
       /**
@@ -52623,7 +52648,7 @@
       var count = 0;
 
       function uniqueId(prefix) {
-          return (prefix || 'blobid') + (count++);
+          return ('blobid') + (count++);
       }
 
       function isSupportedImage(value) {
