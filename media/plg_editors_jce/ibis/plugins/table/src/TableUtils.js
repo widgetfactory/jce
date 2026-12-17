@@ -169,13 +169,6 @@ export function updateRow(ed, tr, data) {
     var curRowType = tr.parentNode.nodeName.toLowerCase();
     var rowtype = data.rowtype;
 
-    var tableElm = dom.getParent(ed.selection.getStart(), "table");
-    var rows = tableElm.rows;
-
-    if (!rows.length) {
-        rows.push(tr);
-    }
-
     dom.setAttrib(tr, 'style', data.style);
     dom.setAttrib(tr, 'class', data['class']);
 
@@ -209,11 +202,18 @@ export function updateRow(ed, tr, data) {
             }
         }
 
+        var oldParent = tr.parentNode;
+
         // append the row to the new parent
         newParent.appendChild(newRow);
 
         // remove the original
-        tr.parentNode.removeChild(tr);
+        oldParent.removeChild(tr);
+
+        // remove the old section if now empty
+        if (!oldParent.rows.length) {
+            dom.remove(oldParent);
+        }
 
         // set tr to the new node
         tr = newRow;
@@ -252,9 +252,7 @@ export function updateRows(ed, data) {
             });
         }
     } else {
-        data.skip_parent = true;
-
-        // all rows
+        // all rows with selected cells
         each(tableElm.rows, function (tr) {
             var i;
 
