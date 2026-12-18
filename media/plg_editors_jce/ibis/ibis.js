@@ -4267,8 +4267,6 @@
 
     var rgba = {}, luma = {}, white = 'rgb(255, 255, 255)';
 
-    var previewElm;
-
     function getRGBA(val) {
       if (!rgba[val]) {
         var r = 0, b = 0, g = 0, a = 1, values, match;
@@ -4509,16 +4507,11 @@
         ('0' + finalRgb[2].toString(16)).slice(-2);
     }
 
-    var resetElm = function () {
-      if (previewElm && previewElm.parentNode) {
-        previewElm.parentNode.removeChild(previewElm);
+    // the preview element is removed after each use, kept for b/c
+    var resetElm = function () { };
 
-        previewElm = null;
-      }
-    };
-
-    var getCssText = function (ed, fmt, reset) {
-      var name, dom = ed.dom,
+    var getCssText = function (ed, fmt) {
+      var name, dom = ed.dom, previewElm,
         previewCss = {};
 
       fmt = extend({ styles: [], attributes: [], classes: '' }, fmt);
@@ -4547,13 +4540,9 @@
       // Create block/inline element to use for preview
       name = fmt.block || fmt.inline || 'div';
 
-      if (!previewElm || previewElm.nodeName != name.toUpperCase()) {
-        previewElm = dom.create(name);
-        ed.getBody().appendChild(previewElm);
-      }
-
-      // clear preview element
-      dom.removeAllAttribs(previewElm);
+      // menu styles are computed lazily, so the element must not be left in the content
+      previewElm = dom.create(name);
+      ed.getBody().appendChild(previewElm);
 
       // Add format styles to preview element
       each(fmt.styles, function (value, name) {
@@ -4636,9 +4625,7 @@
         css += key + ':' + value + ';';
       }
 
-      if (reset) {
-        resetElm();
-      }
+      dom.remove(previewElm);
 
       return css;
     };
@@ -8605,10 +8592,7 @@
   	if (null != t) {
   		var e, n, i, u, a = [], f = !0, o = !1;
   		try {
-  			if (i = (t = t.call(r)).next, 0 === l) {
-  				if (Object(t) !== t) return;
-  				f = !1;
-  			} else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
+  			if (i = (t = t.call(r)).next, 0 === l) ; else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
   		} catch (r) {
   			o = !0, n = r;
   		} finally {
@@ -11153,6 +11137,7 @@
    * See https://github.com/cure53/DOMPurify/blob/main/LICENSE
    */
 
+
   /**
    * Copyright (c) 2025 Ryan Demmer
    * Licensed under the GNU General Public License v2.0 or later
@@ -12256,6 +12241,11 @@
 
               // don't wrap special editor artifacts
               if (node.attr('data-mce-type')) {
+                return false;
+              }
+
+              // a transparent element holding blocks, eg: a block link, is a block itself
+              if (node.attr('data-mce-block')) {
                 return false;
               }
 
@@ -16847,9 +16837,6 @@
       var parents = [];
 
       for (node = node.parentNode; node != rootNode; node = node.parentNode) {
-        if (predicate && predicate(node)) {
-          break;
-        }
 
         parents.push(node);
       }
@@ -19872,6 +19859,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   const internalHtmlMimeType = internalHtmlMime();
 
   var clipboardData = {
@@ -19916,11 +19904,11 @@
 
   var FakeClipboard = /*#__PURE__*/Object.freeze({
     __proto__: null,
-    hasData: hasData,
+    clearData: clearData,
     getData: getData$1,
     getTimestamp: getTimestamp,
-    setData: setData,
-    clearData: clearData
+    hasData: hasData,
+    setData: setData
   });
 
   /**
@@ -19932,6 +19920,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var noop = function () { };
 
@@ -20244,7 +20233,7 @@
   }
 
   function processStylesheets(content, embed_stylesheet) {
-    var div = DOM.create('div', {}, content), styles = {}, css = '';
+    var div = DOM.create('div', {}, content), styles = {};
 
     styles = ibis.extend(styles, parseCSS(content));
 
@@ -20264,16 +20253,10 @@
         return true;
       }
       
-      if (!embed_stylesheet) {
+      {
         DOM.setStyles(DOM.select(selector, div), value.styles);
-      } else {
-        css += value.text;
       }
     });
-
-    if (css) {
-      div.prepend(DOM.create('style', { type: 'text/css' }, css));
-    }
 
     content = div.innerHTML;
 
@@ -20690,6 +20673,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var each$4 = ibis.each,
       Schema = ibis.html.Schema,
@@ -21628,6 +21612,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   var each$3 = ibis.each;
 
   function preProcess(editor, o) {
@@ -22040,6 +22025,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var each$2 = ibis.each,
       VK = ibis.VK,
@@ -22714,6 +22700,7 @@
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
 
+
   var RangeUtils = ibis.dom.RangeUtils, Delay = ibis.util.Delay;
 
   var getCaretRangeFromEvent = function (editor, e) {
@@ -23111,6 +23098,7 @@
    * Licensed under the GNU General Public License version 2 or later (GPL v2+):
    * https://www.gnu.org/licenses/gpl-2.0.html
    */
+
 
   var Dispatcher = ibis.util.Dispatcher;
 
@@ -23761,7 +23749,7 @@
 
         timer = setTimeout(function () {
           callback.apply(this, args);
-        }, time || 0);
+        }, 0);
       };
 
       func.stop = function () {
@@ -25941,6 +25929,11 @@
             oldDoc = dom.doc;
             dom.doc = doc;
           }
+
+          // temp elements are removed before parsing, validation could wrap an invalid one in an element the filter would not remove
+          each(clonedNode.querySelectorAll('[data-mce-type="temp"]'), function (elm) {
+            elm.parentNode.removeChild(elm);
+          });
 
           args = args || {};
           args.format = args.format || 'html';
@@ -43285,7 +43278,7 @@
             }
 
             // Never split block elements if the format is mixed
-            if (split && (!format.mixed || !isBlock(formatRoot))) {
+            if ((!format.mixed || !isBlock(formatRoot))) {
               container = dom.split(formatRoot, container);
             }
 
@@ -43300,7 +43293,7 @@
         }
 
         function splitToFormatRoot(container) {
-          return wrapAndSplit(findFormatRoot(container), container, container, true);
+          return wrapAndSplit(findFormatRoot(container), container, container);
         }
 
         function unwrap(start) {
@@ -47924,7 +47917,7 @@
   })();
 
   function split(str, delim) {
-      return (str || '').split(delim || ',');
+      return (str || '').split(',');
   }
 
   // list of HTML tags
@@ -48434,7 +48427,12 @@
         o.content = o.content.replace(/(uk|v|ng|data)-([\w-]+)=""(\s|>)/gi, '$1-$2$3');
 
         if (ed.settings.padd_empty_editor) {
-          o.content = o.content.replace(/^(<div>(&nbsp;|&#160;|\s|\u00a0|)<\/div>[\r\n]*|<br(\s*\/)?>[\r\n]*)$/, '');
+          // an empty div is only the empty editor when div is the root block, otherwise it is user content
+          if (ed.settings.forced_root_block === 'div') {
+            o.content = o.content.replace(/^<div>(&nbsp;|&#160;|\s|\u00a0|)<\/div>[\r\n]*$/, '');
+          }
+
+          o.content = o.content.replace(/^<br(\s*\/)?>[\r\n]*$/, '');
         }
 
         o.content = o.content.replace(/<hr(.*)class="system-pagebreak"(.*?)\/?>/gi, '<hr$1class="system-pagebreak"$2/>');
@@ -48708,7 +48706,7 @@
                       html.push('>');
 
                       for (let child of Array.from(node.childNodes)) {
-                          html.push(sanitizeNode(editor, child, raw));
+                          html.push(sanitizeNode(editor, child));
                       }
 
                       html.push('</', tagName, '>');
@@ -48719,7 +48717,7 @@
 
               case 3: {
                   var text = node.nodeValue;
-                  text = raw ? text : editor.dom.encode(text, true);
+                  text = editor.dom.encode(text, true);
                   html.push(text);
                   break;
               }
@@ -48753,7 +48751,7 @@
           }
 
           // text is encoded, otherwise an entity such as &lt;img&gt; becomes markup
-          return sanitizeNode(editor, doc.documentElement, false);
+          return sanitizeNode(editor, doc.documentElement);
       }
 
       /**
@@ -52652,7 +52650,7 @@
       var count = 0;
 
       function uniqueId(prefix) {
-          return (prefix || 'blobid') + (count++);
+          return ('blobid') + (count++);
       }
 
       function isSupportedImage(value) {
