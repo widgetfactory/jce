@@ -179,7 +179,12 @@ ibis.PluginManager.add('cleanup', function (ed, url) {
       o.content = o.content.replace(/(uk|v|ng|data)-([\w-]+)=""(\s|>)/gi, '$1-$2$3');
 
       if (ed.settings.padd_empty_editor) {
-        o.content = o.content.replace(/^(<div>(&nbsp;|&#160;|\s|\u00a0|)<\/div>[\r\n]*|<br(\s*\/)?>[\r\n]*)$/, '');
+        // an empty div is only the empty editor when div is the root block, otherwise it is user content
+        if (ed.settings.forced_root_block === 'div') {
+          o.content = o.content.replace(/^<div>(&nbsp;|&#160;|\s|\u00a0|)<\/div>[\r\n]*$/, '');
+        }
+
+        o.content = o.content.replace(/^<br(\s*\/)?>[\r\n]*$/, '');
       }
 
       o.content = o.content.replace(/<hr(.*)class="system-pagebreak"(.*?)\/?>/gi, '<hr$1class="system-pagebreak"$2/>');
