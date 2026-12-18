@@ -1016,6 +1016,10 @@
         ed.dom.setAttrib(td, 'style', data.style);
         ed.dom.setAttrib(td, 'class', data['class']);
 
+        if (data.scope !== undefined) {
+            ed.dom.setAttrib(td, 'scope', data.scope);
+        }
+
         if (curCellType != data.celltype) {
             // changing to a different node type
             var newCell = doc.createElement(data.celltype);
@@ -1032,24 +1036,92 @@
             td = newCell;
         }
 
+        if (td.nodeName === 'TH' && data.defaultScope && !td.getAttribute('scope')) {
+            ed.dom.setAttrib(td, 'scope', data.defaultScope);
+        }
+
         return td;
     }
 
-    function updateCells(ed, data) {
+    function getTargetCells(ed, action) {
         var elm = ed.selection.getStart(), tdElm = ed.dom.getParent(elm, "td,th"), tableElm = ed.dom.getParent(elm, "table");
 
         var cells = ed.dom.select('td.mceSelected,th.mceSelected', tableElm);
 
         if (!cells.length) {
-            if (data.action === 'row') {
+            if (action === 'row') {
                 cells = Array.prototype.slice.call(tdElm.parentNode.cells);
-            } else if (data.action === 'table') {
+            } else if (action === 'table') {
                 each$4(tableElm.rows, function (tr) {
                     cells = cells.concat(Array.prototype.slice.call(tr.cells));
                 });
             } else {
                 cells.push(tdElm);
             }
+        }
+
+        return cells;
+    }
+
+    // col for header rows and a single row of cells, row for a single column of cells
+    function getDefaultScope(cells) {
+        var rows = [];
+
+        if (!cells.length) {
+            return '';
+        }
+
+        var inHead = cells.every(function (cell) {
+            return cell.parentNode.parentNode.nodeName === 'THEAD';
+        });
+
+        if (inHead) {
+            return 'col';
+        }
+
+        if (cells.length < 2) {
+            return '';
+        }
+
+        var sameRow = cells.every(function (cell) {
+            return cell.parentNode === cells[0].parentNode;
+        });
+
+        if (sameRow) {
+            return 'col';
+        }
+
+        var sameColumn = cells.every(function (cell) {
+            if (cell.cellIndex !== cells[0].cellIndex || rows.indexOf(cell.parentNode) !== -1) {
+                return false;
+            }
+
+            rows.push(cell.parentNode);
+
+            return true;
+        });
+
+        return sameColumn ? 'row' : '';
+    }
+
+    // whether any header cell would be left without a scope
+    function isScopeMissing(ed, data) {
+        var cells = getTargetCells(ed, data.action);
+        var defaultScope = data.scope === undefined ? getDefaultScope(cells) : '';
+
+        return cells.some(function (cell) {
+            var scope = data.scope !== undefined ? data.scope : (cell.getAttribute('scope') || defaultScope);
+
+            return !scope;
+        });
+    }
+
+    function updateCells(ed, data) {
+        var cells = getTargetCells(ed, data.action);
+
+        // default scope for header cells without one
+        if (data.celltype === 'th' && data.scope === undefined) {
+            data.defaultScope = getDefaultScope(cells);
         }
 
         // Update all selected cells
@@ -1133,7 +1205,12 @@
             var cells = ed.dom.select('td', tr);
 
             each$4(cells, function (cell) {
-                ed.dom.rename(cell, 'th');
+                cell = ed.dom.rename(cell, 'th');
+
+                // header row cells are column headers
+                if (rowtype === 'thead' && !cell.getAttribute('scope')) {
+                    ed.dom.setAttrib(cell, 'scope', 'col');
+                }
             });
         }
     }
@@ -2242,6 +2319,9 @@
             });
         }
 
+        // scope of the cell when the dialog opened
+        var initialScope = '', dialogWin;
+
         // Register commands
         ed.addCommand('mceTableCellProps', function () {
             ed.windowManager.open({
@@ -2285,6 +2365,10 @@
                         delete styles[key];
                     });
 
+                    dialogWin = this;
+
+                    initialScope = ed.dom.getAttrib(elm, 'scope') || '';
+
                     tabs.update({
                         celltype: celltype,
                         width: width,
@@ -2292,7 +2376,7 @@
                         classes: classes,
                         align: styles['text-align'] || '',
                         valign: styles['vertical-align'] || '',
-                        scope: ed.dom.getAttrib(elm, 'scope') || '',
+                        scope: initialScope,
                         action: 'current',
                         style: ed.dom.serializeStyle(styles),
                         id: ed.dom.getAttrib(elm, 'id') || '',
@@ -2367,13 +2451,6 @@
                                 delete styleObj['vertical-align'];
                             }
 
-                            // Apply advanced attributes before updateCells so they are
-                            // preserved if the cell is recreated during a celltype change
-                            ed.dom.setAttrib(elm, 'id', data.id || '');
-                            ed.dom.setAttrib(elm, 'lang', data.lang || '');
-                            ed.dom.setAttrib(elm, 'dir', data.dir || '');
-                            ed.dom.setAttrib(elm, 'scope', data.scope || '');
-
                             var args = {
                                 style: ed.dom.serializeStyle(styleObj),
                                 celltype: data.celltype,
@@ -2382,7 +2459,32 @@
                                 class: data.classes
                             };
 
-                            updateCells(ed, args);
+                            // apply a changed scope to all target cells
+                            if ((data.scope || '') !== initialScope) {
+                                args.scope = data.scope || '';
+                            }
+
+                            var update = function () {
+                                // Apply advanced attributes before updateCells so they are
+                                // preserved if the cell is recreated during a celltype change
+                                ed.dom.setAttrib(elm, 'id', data.id || '');
+                                ed.dom.setAttrib(elm, 'lang', data.lang || '');
+                                ed.dom.setAttrib(elm, 'dir', data.dir || '');
+
+                                updateCells(ed, args);
+                            };
+
+                            // ask before leaving header cells without a scope
+                            if (data.celltype === 'th' && ed.getParam('accessibility_warnings', true) && isScopeMissing(ed, args)) {
+                                e.cancelSubmit = true;
+
+                                ed.windowManager.confirm(ed.getLang('table.missing_scope', 'Are you sure you want to continue without specifying a scope for this table header cell. Without it, it may be difficult for some users with disabilities to understand the content or data displayed of the table.'), function () {
+                                    update();
+                                    dialogWin.close();
+                                });
+                            } else {
+                                update();
+                            }
 
                             Event$1.cancel(e);
                         },

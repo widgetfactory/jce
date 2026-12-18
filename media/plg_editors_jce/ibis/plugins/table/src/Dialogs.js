@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-2.0.html
  */
 
-import { insertTableHtml, updateRows, updateCells } from './TableUtils.js';
+import { insertTableHtml, updateRows, updateCells, isScopeMissing } from './TableUtils.js';
 import {
     createIdCtrl, createStyleCtrl, createLangListCtrl, createDirListCtrl,
     createClassesCtrl, createAlignCtrl, createBackgroundColorCtrl, createBackgroundImageCtrl,
@@ -750,6 +750,9 @@ export function showCellDialog(ed, isBasicDialog) {
         });
     }
 
+    // scope of the cell when the dialog opened
+    var initialScope = '', dialogWin;
+
     // Register commands
     ed.addCommand('mceTableCellProps', function () {
         ed.windowManager.open({
@@ -793,6 +796,10 @@ export function showCellDialog(ed, isBasicDialog) {
                     delete styles[key];
                 });
 
+                dialogWin = this;
+
+                initialScope = ed.dom.getAttrib(elm, 'scope') || '';
+
                 tabs.update({
                     celltype: celltype,
                     width: width,
@@ -800,7 +807,7 @@ export function showCellDialog(ed, isBasicDialog) {
                     classes: classes,
                     align: styles['text-align'] || '',
                     valign: styles['vertical-align'] || '',
-                    scope: ed.dom.getAttrib(elm, 'scope') || '',
+                    scope: initialScope,
                     action: 'current',
                     style: ed.dom.serializeStyle(styles),
                     id: ed.dom.getAttrib(elm, 'id') || '',
@@ -875,13 +882,6 @@ export function showCellDialog(ed, isBasicDialog) {
                             delete styleObj['vertical-align'];
                         }
 
-                        // Apply advanced attributes before updateCells so they are
-                        // preserved if the cell is recreated during a celltype change
-                        ed.dom.setAttrib(elm, 'id', data.id || '');
-                        ed.dom.setAttrib(elm, 'lang', data.lang || '');
-                        ed.dom.setAttrib(elm, 'dir', data.dir || '');
-                        ed.dom.setAttrib(elm, 'scope', data.scope || '');
-
                         var args = {
                             style: ed.dom.serializeStyle(styleObj),
                             celltype: data.celltype,
@@ -890,7 +890,32 @@ export function showCellDialog(ed, isBasicDialog) {
                             class: data.classes
                         };
 
-                        updateCells(ed, args);
+                        // apply a changed scope to all target cells
+                        if ((data.scope || '') !== initialScope) {
+                            args.scope = data.scope || '';
+                        }
+
+                        var update = function () {
+                            // Apply advanced attributes before updateCells so they are
+                            // preserved if the cell is recreated during a celltype change
+                            ed.dom.setAttrib(elm, 'id', data.id || '');
+                            ed.dom.setAttrib(elm, 'lang', data.lang || '');
+                            ed.dom.setAttrib(elm, 'dir', data.dir || '');
+
+                            updateCells(ed, args);
+                        };
+
+                        // ask before leaving header cells without a scope
+                        if (data.celltype === 'th' && ed.getParam('accessibility_warnings', true) && isScopeMissing(ed, args)) {
+                            e.cancelSubmit = true;
+
+                            ed.windowManager.confirm(ed.getLang('table.missing_scope', 'Are you sure you want to continue without specifying a scope for this table header cell? Without it, it may be difficult for some users with disabilities to understand the content or data displayed of the table.'), function () {
+                                update();
+                                dialogWin.close();
+                            });
+                        } else {
+                            update();
+                        }
 
                         Event.cancel(e);
                     },
